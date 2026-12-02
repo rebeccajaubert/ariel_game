@@ -1,5 +1,5 @@
 import type { ZoneSequence } from '../content/sequence'
-import { asRecord, migrateSnapshot, saveSchema, type Snapshot } from './snapshot'
+import { asRecord, migrateSnapshot, saveSchema, unavailableProgress, type Snapshot } from './snapshot'
 
 export type SaveState =
   | { kind: 'ready'; revision: number; snapshot: Snapshot }
@@ -59,8 +59,9 @@ function createStore(db: IDBDatabase) {
             resolve({ kind: 'recovery', revision, reason: 'The stored save format could not be read.' })
             return
           }
-          if (!sequence.get(snapshot.zoneId)) {
-            resolve({ kind: 'recovery', revision, snapshot, reason: `The saved zone “${snapshot.zoneId}” is unavailable.` })
+          const reason = unavailableProgress(sequence, snapshot)
+          if (reason) {
+            resolve({ kind: 'recovery', revision, snapshot, reason })
             return
           }
           resolve({ kind: 'ready', snapshot, revision })

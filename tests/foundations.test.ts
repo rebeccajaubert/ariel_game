@@ -4,11 +4,11 @@ import { createSequence, sequence } from '../src/content/sequence'
 import { decodeSave, encodeSave, importSave } from '../src/save/code'
 import { openSaveStore } from '../src/save/store'
 
-const definitions = [
-  { id: 'atrium', title: 'Fixture Atrium', kind: 'playable' },
-  { id: 'archive', title: 'Fixture Archive', kind: 'playable' },
-  { id: 'reveal', title: 'Fixture Reveal', kind: 'reveal' },
-]
+import archive from '../src/content/zones/archive.json'
+import atrium from '../src/content/zones/atrium.json'
+import reveal from '../src/content/zones/reveal.json'
+
+const definitions = [atrium, archive, reveal]
 const snapshot = { zoneId: 'archive', checkpoint: 2 }
 const legacy = { schema: 1, snapshot: { zoneId: 'archive', step: 2 } }
 
@@ -108,7 +108,20 @@ describe('IndexedDB saves', () => {
     expect(await store.read(sequence)).toEqual({ kind: 'ready', snapshot, revision: 4 })
     expect(await seed(factory)).toEqual({ revision: 4, ...legacy })
     await store.write(snapshot, 4)
-    expect(await seed(factory)).toEqual({ revision: 5, schema: 2, snapshot })
+    expect(await seed(factory)).toEqual({ revision: 5, schema: 3, snapshot })
+    store.close()
+  })
+
+  it('keeps a Phase 0 save at its original zone and checkpoint on load and import', async () => {
+    const factory = new IDBFactory()
+    const store = await openSaveStore(factory)
+    const phaseZero = { schema: 2, revision: 3, snapshot }
+    await seed(factory, phaseZero)
+    expect(await store.read(sequence)).toEqual({ kind: 'ready', revision: 3, snapshot })
+    expect(await seed(factory)).toEqual(phaseZero)
+    const code = makeCode(['docteur-offenstat', 1, 2, snapshot])
+    await importSave(code, store, sequence, 3)
+    expect(await seed(factory)).toEqual({ schema: 3, revision: 4, snapshot })
     store.close()
   })
 
@@ -142,7 +155,7 @@ describe('portable saves', () => {
     const factory = new IDBFactory()
     const store = await openSaveStore(factory)
     await importSave(code, store, sequence, 0)
-    expect(await seed(factory)).toEqual({ revision: 1, schema: 2, snapshot })
+    expect(await seed(factory)).toEqual({ revision: 1, schema: 3, snapshot })
     store.close()
   })
 

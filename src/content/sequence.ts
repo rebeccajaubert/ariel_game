@@ -1,21 +1,60 @@
 import order from './zone-sequence.json'
 
-interface Zone {
+interface Hotspot {
+  id: string
+  label: string
+  description: string
+}
+
+interface Puzzle {
+  id: string
+  item: string
+  pickup: string
+  target: string
+  solved: string
+  hints: string[]
+}
+
+interface ZoneDetails {
   id: string
   title: string
-  kind: 'playable' | 'reveal'
+  description: string
   requires?: string[]
 }
 
+export type Zone = ZoneDetails & (
+  | { kind: 'playable'; hotspots: Hotspot[]; puzzle: Puzzle }
+  | { kind: 'reveal' }
+)
+
 export type ZoneSequence = ReturnType<typeof createSequence>
+
+function hasText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function isId(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z][a-z0-9-]*$/.test(value)
+}
 
 function isZone(definition: unknown): definition is Zone {
   if (!definition || typeof definition !== 'object') return false
-  const { id, title, kind, requires } = definition as Partial<Zone>
-  return typeof id === 'string' && /^[a-z][a-z0-9-]*$/.test(id)
-    && typeof title === 'string' && title.trim().length > 0
+  const { id, title, description, kind, requires } = definition as Partial<Zone>
+  return isId(id) && hasText(title) && hasText(description)
     && (kind === 'playable' || kind === 'reveal')
-    && (requires === undefined || (Array.isArray(requires) && requires.every(id => typeof id === 'string')))
+    && (requires === undefined || (Array.isArray(requires) && requires.every(isId)))
+}
+
+function hasPlayablePuzzle(zone: Extract<Zone, { kind: 'playable' }>) {
+  const { hotspots, puzzle } = zone
+  if (!Array.isArray(hotspots) || !hotspots.every(hotspot =>
+    hotspot && isId(hotspot.id) && hasText(hotspot.label) && hasText(hotspot.description))) return false
+
+  const ids = new Set(hotspots.map(hotspot => hotspot.id))
+  return ids.size === hotspots.length && puzzle && isId(puzzle.id) && hasText(puzzle.item)
+    && ids.has(puzzle.pickup) && ids.has(puzzle.target) && puzzle.pickup !== puzzle.target
+    && hasText(puzzle.solved) && Array.isArray(puzzle.hints) && puzzle.hints.length > 0
+    && puzzle.hints.every(hasText)
 }
 
 export function createSequence(order: unknown, definitions: unknown[]) {
@@ -23,6 +62,9 @@ export function createSequence(order: unknown, definitions: unknown[]) {
   for (const definition of definitions) {
     if (!isZone(definition)) throw new Error('Invalid zone definition.')
     if (byId.has(definition.id)) throw new Error(`Duplicate zone definition: ${definition.id}.`)
+    if (definition.kind === 'playable' && !hasPlayablePuzzle(definition)) {
+      throw new Error(`Invalid puzzle in zone: ${definition.id}.`)
+    }
     byId.set(definition.id, definition)
   }
 

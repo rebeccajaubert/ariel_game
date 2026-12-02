@@ -1,4 +1,6 @@
 import { sequence } from './content/sequence'
+import { applyAction, type GameAction } from './game/model'
+import { mountZone } from './game/render'
 import { registerOfflineShell } from './pwa'
 import { encodeSave, importSave } from './save/code'
 import { openSaveStore, type SaveState } from './save/store'
@@ -7,8 +9,7 @@ import './style.css'
 const title = document.getElementById('zone-title')!
 const checkpoint = document.getElementById('checkpoint')!
 const status = document.getElementById('status')!
-const saveButton = document.querySelector<HTMLButtonElement>('#save')!
-const nextButton = document.querySelector<HTMLButtonElement>('#next')!
+const gameplay = document.getElementById('gameplay')!
 const exportButton = document.querySelector<HTMLButtonElement>('#export')!
 const importButton = document.querySelector<HTMLButtonElement>('#import')!
 const exportField = document.getElementById('export-field')!
@@ -19,24 +20,37 @@ async function start() {
   const store = await openSaveStore()
   let state = await store.read(sequence)
   let busy = false
+  let mountedZone: string | undefined
+  let puzzleView: ReturnType<typeof mountZone>
 
   function render() {
     const snapshot = state.kind === 'ready' ? state.snapshot : undefined
-    title.textContent = snapshot ? sequence.get(snapshot.zoneId)!.title : 'Save recovery'
+    const zone = snapshot && sequence.get(snapshot.zoneId)
+    title.textContent = zone?.title ?? 'Save recovery'
     checkpoint.hidden = !snapshot
     checkpoint.textContent = snapshot ? `Checkpoint ${snapshot.checkpoint}` : ''
-    saveButton.disabled = busy || !snapshot || snapshot.checkpoint === Number.MAX_SAFE_INTEGER
-    nextButton.disabled = busy || !snapshot || !sequence.next(snapshot.zoneId)
+    if (zone?.id !== mountedZone) {
+      mountedZone = zone?.id
+      if (zone) puzzleView = mountZone(gameplay, zone, play)
+      else {
+        gameplay.replaceChildren()
+        puzzleView = undefined
+      }
+    }
+    if (snapshot) puzzleView?.render(snapshot, busy)
     exportButton.disabled = busy || !state.snapshot
     importButton.disabled = busy
   }
 
-  async function changeProgress(commit: () => Promise<SaveState>, message: string) {
+  async function changeProgress(commit: () => Promise<SaveState>, message: string, replaceView = false) {
     if (busy) return
+    const active = document.activeElement
+    const previousZone = mountedZone
     busy = true
     render()
     try {
       state = await commit()
+      if (replaceView) mountedZone = undefined
       status.textContent = message
       exportCode.value = ''
       exportField.hidden = true
@@ -45,26 +59,25 @@ async function start() {
     } finally {
       busy = false
       render()
+      if (previousZone !== mountedZone) title.focus()
+      else if (active instanceof HTMLButtonElement && document.activeElement === document.body) {
+        if (active.isConnected && !active.disabled && !active.hidden) active.focus()
+        else (gameplay.querySelector<HTMLButtonElement>('#next:enabled') ?? title).focus()
+      }
     }
   }
 
-  saveButton.addEventListener('click', () => {
-    if (state.kind !== 'ready') return
-    const snapshot = { ...state.snapshot, checkpoint: state.snapshot.checkpoint + 1 }
+  function play(action: GameAction) {
+    if (busy || state.kind !== 'ready') return
+    const { snapshot, message } = applyAction(sequence, state.snapshot, action)
+    if (!snapshot) {
+      status.textContent = message
+      return
+    }
     void changeProgress(async () => ({
       kind: 'ready', snapshot, revision: await store.write(snapshot, state.revision),
-    }), 'Checkpoint saved.')
-  })
-
-  nextButton.addEventListener('click', () => {
-    if (state.kind !== 'ready') return
-    const next = sequence.next(state.snapshot.zoneId)
-    if (!next) return
-    const snapshot = { zoneId: next.id, checkpoint: 0 }
-    void changeProgress(async () => ({
-      kind: 'ready', snapshot, revision: await store.write(snapshot, state.revision),
-    }), 'Zone saved.')
-  })
+    }), message)
+  }
 
   exportButton.addEventListener('click', () => {
     if (!state.snapshot) return
@@ -80,7 +93,7 @@ async function start() {
       const loaded = await importSave(importCode.value, store, sequence, state.revision)
       importCode.value = ''
       return { kind: 'ready', ...loaded }
-    }, 'Save imported.')
+    }, 'Save imported.', true)
   })
 
   if (state.kind === 'recovery') {

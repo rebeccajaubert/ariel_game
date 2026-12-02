@@ -16,12 +16,10 @@
       </header>
 
       <section aria-labelledby="zone-title">
-        <h2 id="zone-title">Loading progress…</h2>
+        <h2 id="zone-title" tabindex="-1">Loading progress…</h2>
         <p id="checkpoint" hidden></p>
-        <div class="actions">
-          <button id="save" type="button" disabled>Save checkpoint</button>
-          <button id="next" type="button" disabled>Next fixture zone</button>
-        </div>
+        <div id="gameplay"></div>
+        <p id="status" role="status"></p>
       </section>
 
       <section aria-labelledby="transfer-title">
@@ -41,7 +39,6 @@
         </form>
       </section>
 
-      <p id="status" role="status"></p>
       <noscript>Enable JavaScript to open the game and access your saves.</noscript>
     </main>
     <script type="module" src="/src/main.ts"></script>

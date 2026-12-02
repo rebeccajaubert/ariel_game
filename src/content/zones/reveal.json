@@ -1,1 +1,6 @@
-{ "id": "reveal", "title": "Fixture Reveal", "kind": "reveal" }
+{
+  "id": "reveal",
+  "title": "Fixture Reveal",
+  "kind": "reveal",
+  "description": "You reached the end of the fixture sequence."
+}
