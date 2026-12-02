@@ -33,6 +33,8 @@ test('serves the installable shell and resumes offline under the Pages prefix', 
   const response = await request.get(manifestURL)
   expect(response.ok()).toBeTruthy()
   const manifest = await response.json()
+  expect(manifest.name).toBe('Docteur X')
+  expect(manifest.short_name).toBe('Docteur X')
   expect(manifest.display).toBe('standalone')
   for (const key of ['id', 'start_url', 'scope']) {
     expect(new URL(manifest[key], manifestURL).pathname).toBe(base)

@@ -1,0 +1,32 @@
+.dialogue {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 100 / 27;
+  overflow: hidden;
+  container-type: inline-size;
+  animation: dialogue-enter 240ms ease-out both;
+}
+
+.dialogue img {
+  position: absolute;
+  top: -55%;
+  width: 100%;
+}
+
+.dialogue p {
+  position: absolute;
+  inset: 25% 5% 18% 31%;
+  display: grid;
+  align-content: center;
+  margin: 0;
+  color: #28211b;
+  font: 600 clamp(14px, 4.4cqw, 23px)/1.2 system-ui, sans-serif;
+}
+
+@keyframes dialogue-enter {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialogue { animation: none; }
+}

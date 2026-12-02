@@ -3,10 +3,15 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 
 const worker = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8')
-const publicFiles = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']
+const publicFiles = ['manifest.webmanifest', 'dorm-room.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']
 
 export default defineConfig({
   base: '/ariel_game/',
+  build: {
+    rollupOptions: {
+      input: ['index.html', 'dorm-room.html'],
+    },
+  },
   plugins: [{
     name: 'offline-shell',
     apply: 'build',
