@@ -1,1 +1,21 @@
-{ "id": "atrium", "title": "Fixture Atrium", "kind": "playable" }
+{
+  "id": "atrium",
+  "title": "Fixture Atrium",
+  "kind": "playable",
+  "description": "A small brass panel sits beside the passage to the next room.",
+  "hotspots": [
+    { "id": "bench", "label": "Bench", "description": "The bench is empty." },
+    { "id": "panel", "label": "Brass panel", "description": "The panel has a narrow slot." }
+  ],
+  "puzzle": {
+    "id": "brass-panel",
+    "item": "Brass token",
+    "pickup": "bench",
+    "target": "panel",
+    "solved": "The token turns in the slot and the passage opens.",
+    "hints": [
+      "Look for something small enough to fit in the panel.",
+      "Check the bench, then use the brass token on the panel."
+    ]
+  }
+}

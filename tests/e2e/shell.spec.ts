@@ -1,6 +1,29 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const base = '/ariel_game/'
+
+async function solveAtrium(page: Page) {
+  await page.getByRole('button', { name: 'Bench', exact: true }).click()
+  await page.getByRole('button', { name: 'Brass token' }).click()
+  await page.getByRole('button', { name: 'Brass panel' }).click()
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled()
+}
+
+async function seedPhaseZeroSave(page: Page, zoneId: string) {
+  await page.evaluate(zoneId => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('docteur-offenstat', 1)
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const database = open.result
+      const transaction = database.transaction('saves', 'readwrite')
+      transaction.objectStore('saves').put({
+        revision: 1, schema: 2, snapshot: { zoneId, checkpoint: 3 },
+      }, 'current')
+      transaction.onabort = () => { database.close(); reject(transaction.error) }
+      transaction.oncomplete = () => { database.close(); resolve() }
+    }
+  }), zoneId)
+}
 
 test('serves the installable shell and resumes offline under the Pages prefix', async ({ page, context, request }) => {
   await page.goto(base)
@@ -33,25 +56,30 @@ test('serves the installable shell and resumes offline under the Pages prefix', 
   })).toEqual([base, base + 'sw.js'])
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
 
-  await page.getByRole('button', { name: 'Next fixture zone' }).click()
-  await page.getByRole('button', { name: 'Save checkpoint' }).click()
-  await expect(page.getByText('Checkpoint 1')).toBeVisible()
+  await solveAtrium(page)
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Desk drawer' }).click()
+  await expect(page.getByRole('button', { name: 'Cabinet key' })).toBeVisible()
   await context.setOffline(true)
   await page.close()
   const relaunched = await context.newPage()
   await relaunched.goto(base)
   await expect(relaunched.getByRole('heading', { name: 'Fixture Archive' })).toBeVisible()
   await expect(relaunched.getByText('Checkpoint 1')).toBeVisible()
-  await relaunched.getByRole('button', { name: 'Next fixture zone' }).click()
+  await expect(relaunched.getByRole('button', { name: 'Continue' })).toBeDisabled()
+  await relaunched.getByRole('button', { name: 'Cabinet key' }).click()
+  await relaunched.getByRole('button', { name: 'Cabinet', exact: true }).click()
+  await relaunched.getByRole('button', { name: 'Continue' }).click()
   await expect(relaunched.getByRole('heading', { name: 'Fixture Reveal' })).toBeVisible()
-  await expect(relaunched.getByRole('button', { name: 'Next fixture zone' })).toBeDisabled()
+  await expect(relaunched.getByRole('button', { name: 'Continue' })).toHaveCount(0)
 })
 
 test('copies progress between independent storage contexts and rejects invalid replacements', async ({ page, browser }) => {
   await page.goto(base)
-  await page.getByRole('button', { name: 'Next fixture zone' }).click()
-  await page.getByRole('button', { name: 'Save checkpoint' }).click()
-  await expect(page.getByText('Checkpoint 1')).toBeVisible()
+  await solveAtrium(page)
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Desk drawer' }).click()
+  await expect(page.getByRole('button', { name: 'Cabinet key' })).toBeVisible()
   await page.getByRole('button', { name: 'Export save' }).click()
   const code = await page.getByRole('textbox', { name: 'Exported save code' }).inputValue()
 
@@ -63,13 +91,13 @@ test('copies progress between independent storage contexts and rejects invalid r
     await target.getByRole('textbox', { name: 'Import save code' }).fill(code)
     await target.getByRole('button', { name: 'Import and replace' }).click()
     await expect(target.getByRole('heading', { name: 'Fixture Archive' })).toBeVisible()
-    await expect(target.getByText('Checkpoint 1')).toBeVisible()
+    await expect(target.getByRole('button', { name: 'Cabinet key' })).toBeVisible()
     await target.getByRole('textbox', { name: 'Import save code' }).fill('broken save')
     await target.getByRole('button', { name: 'Import and replace' }).click()
     await expect(target.getByRole('status')).toContainText('Invalid save code')
     await target.reload()
     await expect(target.getByRole('heading', { name: 'Fixture Archive' })).toBeVisible()
-    await expect(target.getByText('Checkpoint 1')).toBeVisible()
+    await expect(target.getByRole('button', { name: 'Cabinet key' })).toBeVisible()
   } finally {
     await clean.close()
   }
@@ -81,19 +109,7 @@ test('shows recovery for a removed zone and keeps its original save across reloa
   await page.getByRole('button', { name: 'Export save' }).click()
   const replacement = await page.getByRole('textbox', { name: 'Exported save code' }).inputValue()
 
-  await page.evaluate(() => new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open('docteur-offenstat', 1)
-    open.onerror = () => reject(open.error)
-    open.onsuccess = () => {
-      const database = open.result
-      const transaction = database.transaction('saves', 'readwrite')
-      transaction.objectStore('saves').put({
-        revision: 1, schema: 2, snapshot: { zoneId: 'removed-fixture', checkpoint: 3 },
-      }, 'current')
-      transaction.onabort = () => { database.close(); reject(transaction.error) }
-      transaction.oncomplete = () => { database.close(); resolve() }
-    }
-  }))
+  await seedPhaseZeroSave(page, 'removed-fixture')
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Save recovery' })).toBeVisible()
   await expect(page.getByRole('status')).toContainText('removed-fixture')
@@ -108,4 +124,65 @@ test('shows recovery for a removed zone and keeps its original save across reloa
   await page.getByRole('textbox', { name: 'Import save code' }).fill(replacement)
   await page.getByRole('button', { name: 'Import and replace' }).click()
   await expect(page.getByRole('heading', { name: 'Fixture Atrium' })).toBeVisible()
+})
+
+test('renders hotspot feedback, ordered hints, item use and solved progress after a reload', async ({ page }) => {
+  await page.goto(base)
+  const panel = page.getByRole('button', { name: 'Brass panel' })
+  const bench = page.getByRole('button', { name: 'Bench', exact: true })
+  const token = page.getByRole('button', { name: 'Brass token' })
+  const hint = page.getByRole('button', { name: 'Reveal hint', exact: true })
+  const next = page.getByRole('button', { name: 'Continue' })
+  const status = page.getByRole('status')
+
+  await expect(next).toBeDisabled()
+  await panel.click()
+  await expect(status).toContainText('narrow slot')
+  await hint.click()
+  await expect(page.getByText('Look for something small enough to fit in the panel.')).toBeVisible()
+  await hint.click()
+  await expect(page.getByText('Check the bench, then use the brass token on the panel.')).toBeVisible()
+  await expect(hint).toBeDisabled()
+
+  await bench.click()
+  await token.click()
+  await expect(token).toHaveAttribute('aria-pressed', 'true')
+  await bench.click()
+  await expect(status).toContainText('doesn’t fit')
+  await expect(token).toBeVisible()
+  await expect(next).toBeDisabled()
+
+  await page.reload()
+  await expect(hint).toBeDisabled()
+  await expect(token).toHaveAttribute('aria-pressed', 'false')
+  await token.click()
+  await panel.click()
+  await expect(next).toBeEnabled()
+
+  await page.reload()
+  await expect(page.getByText('The token turns in the slot and the passage opens.')).toBeVisible()
+  await expect(token).toBeHidden()
+  await expect(next).toBeEnabled()
+  await next.click()
+  await expect(page.getByRole('heading', { name: 'Fixture Archive' })).toBeVisible()
+  await expect(next).toBeDisabled()
+})
+
+test('opens a Phase 0 checkpoint in its original zone and continues through gameplay', async ({ page }) => {
+  await page.goto(base)
+  await expect(page.getByRole('heading', { name: 'Fixture Atrium' })).toBeVisible()
+  await seedPhaseZeroSave(page, 'archive')
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Fixture Archive' })).toBeVisible()
+  await expect(page.getByText('Checkpoint 3')).toBeVisible()
+  const next = page.getByRole('button', { name: 'Continue' })
+  await expect(next).toBeDisabled()
+
+  await page.getByRole('button', { name: 'Desk drawer' }).click()
+  await page.getByRole('button', { name: 'Cabinet key' }).click()
+  await expect(page.getByText('Checkpoint 4')).toBeVisible()
+  await page.getByRole('button', { name: 'Cabinet', exact: true }).click()
+  await next.click()
+  await expect(page.getByRole('heading', { name: 'Fixture Reveal' })).toBeVisible()
 })

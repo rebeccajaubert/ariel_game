@@ -1,1 +1,21 @@
-{ "id": "archive", "title": "Fixture Archive", "kind": "playable" }
+{
+  "id": "archive",
+  "title": "Fixture Archive",
+  "kind": "playable",
+  "description": "A locked cabinet stands between a writing desk and the exit.",
+  "hotspots": [
+    { "id": "drawer", "label": "Desk drawer", "description": "The drawer is empty." },
+    { "id": "cabinet", "label": "Cabinet", "description": "There is a small lock on the cabinet." }
+  ],
+  "puzzle": {
+    "id": "cabinet-lock",
+    "item": "Cabinet key",
+    "pickup": "drawer",
+    "target": "cabinet",
+    "solved": "The cabinet opens. A switch inside releases the exit.",
+    "hints": [
+      "Try the writing desk before you inspect the cabinet again.",
+      "Use the key from the desk drawer on the cabinet."
+    ]
+  }
+}

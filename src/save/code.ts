@@ -1,5 +1,5 @@
 import type { ZoneSequence } from '../content/sequence'
-import { migrateSnapshot, saveSchema, type Snapshot } from './snapshot'
+import { migrateSnapshot, saveSchema, unavailableProgress, type Snapshot } from './snapshot'
 import type { SaveStore } from './store'
 
 const gameId = 'docteur-offenstat'
@@ -48,6 +48,7 @@ export function decodeSave(text: string): Snapshot {
 
 export async function importSave(text: string, store: SaveStore, sequence: ZoneSequence, revision: number) {
   const snapshot = decodeSave(text)
-  if (!sequence.get(snapshot.zoneId)) throw new Error(`The saved zone “${snapshot.zoneId}” is unavailable.`)
+  const reason = unavailableProgress(sequence, snapshot)
+  if (reason) throw new Error(reason)
   return { snapshot, revision: await store.write(snapshot, revision) }
 }

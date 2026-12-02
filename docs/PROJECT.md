@@ -19,6 +19,12 @@ A single-player, installable campus escape game for iPhone Safari on iOS 26.3.1.
 - Run `npm ci`, `npx playwright install chromium webkit`, and `npm run check` for unit tests, the production build, and browser tests. To check the local production build on Simulator, serve `npm run preview` and open the loopback URL ending in `/ariel_game/` in Safari. Use the displayed offline status before testing with the preview stopped.
 - The `Phase 0 checks` job runs on PRs into `main` and on the resulting commits in `main`. After release approval, dispatch **Publish GitHub Pages** from `main` with the full approved SHA. The workflow checks ancestry and the selected commit's successful CI run before building that revision. It records the published SHA and URL in the run summary.
 
+### Phase 1 implementation
+
+- A playable zone defines hotspots and one item puzzle. The puzzle names distinct pickup and target hotspots, an item, a solved outcome, and an ordered hint list. Add a new zone as a content definition and sequence entry. Each fixture can be solved with its own item and hints after a reorder.
+- An item is held between pickup and a successful use. A wrong target leaves it held. Selection is temporary UI state. Pickup, hint reveal, solution, and transition each commit one snapshot before the UI shows the change. A successful use records the solution and consumes the item in the same write. Continue unlocks after the solution. The next zone starts with an empty inventory.
+- Schema 3 stores the active puzzle ID, stage, and number of revealed hints. Schema 1 and 2 saves keep the saved zone and checkpoint and start the local puzzle fresh. The reveal stays terminal. A changed puzzle ID or shortened hint list that invalidates a save opens recovery and preserves the original. Keep the puzzle ID and the meaning of its stages stable for compatible edits.
+
 ## Phase gates
 
 - **Phase 0.** Build the shell, storage, zone sequence, and synthetic fixtures. Test fresh defaults, IndexedDB round-trip, ordered writes and aborted writes, code round-trip into fresh storage, invalid import preservation, and legacy migration through both import and load. Test data-only reorder/removal, invalid sequences, and saved IDs after edits. Test app, manifest, icons, and worker under the Pages subpath and an offline relaunch. On Simulator, install from Safari, launch standalone, save, force-quit, resume, export and import into a clean context, and verify the Safari-to-Home-Screen transfer and fixture reordering.
