@@ -1,0 +1,33 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { defineConfig } from 'vite'
+
+const worker = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8')
+const publicFiles = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']
+
+export default defineConfig({
+  base: '/ariel_game/',
+  plugins: [{
+    name: 'offline-shell',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const files = [...Object.keys(bundle).sort(), ...publicFiles]
+      const hash = createHash('sha256').update(worker)
+      for (const file of files) {
+        const output = bundle[file]
+        const content = output
+          ? output.type === 'chunk' ? output.code : output.source
+          : readFileSync(new URL(`./public/${file}`, import.meta.url))
+        hash.update(file).update('\0').update(content).update('\0')
+      }
+
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: `const build = ${JSON.stringify(hash.digest('hex'))};\n`
+          + `const files = ${JSON.stringify(files)};\n` + worker,
+      })
+    },
+  }],
+})
