@@ -1,0 +1,93 @@
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  background: #201b18;
+}
+
+.room,
+.wardrobe-view {
+  width: min(100vw, 56.25svh);
+  aspect-ratio: 1530 / 2720;
+}
+
+.room {
+  position: relative;
+}
+
+.room > img:first-child,
+.wardrobe-view > img:first-child {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ariel {
+  position: absolute;
+  width: 45%;
+  left: 4%;
+  bottom: 12%;
+  pointer-events: none;
+}
+
+.room > .dialogue {
+  position: absolute;
+  width: 94%;
+  left: 3%;
+  bottom: 3%;
+}
+
+.wardrobe-hotspot {
+  position: absolute;
+  inset: 35% 56% 42% 31%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wardrobe-arrow {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  bottom: calc(100% + 6px);
+  left: calc(50% - 16px);
+  background: #fff3c8;
+  clip-path: polygon(36% 0, 64% 0, 64% 55%, 100% 55%, 50% 100%, 0 55%, 36% 55%);
+  animation: point 900ms 220ms ease-in-out 4 alternate;
+}
+
+@keyframes point {
+  to { transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wardrobe-arrow { animation: none; }
+}
+
+.wardrobe-view {
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  max-width: none;
+  max-height: 100svh;
+}
+
+.wardrobe-view::backdrop {
+  background: #201b18;
+}
+
+.wardrobe-close {
+  position: absolute;
+  top: 1%;
+  right: 2%;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #766453;
+  border-radius: 7px;
+  color: #392d23;
+  background: #f5e9d6;
+  font-size: 26px;
+  cursor: pointer;
+}

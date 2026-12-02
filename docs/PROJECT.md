@@ -1,4 +1,4 @@
-# Docteur Offenstat project brief
+# Docteur X project brief
 
 A single-player, installable campus escape game for iPhone Safari on iOS 26.3.1. It runs on GitHub Pages. Game state stays local in IndexedDB and travels via a copy-and-paste save code. Use synthetic content until personal material is approved for the public repository and site.
 
@@ -32,3 +32,14 @@ A single-player, installable campus escape game for iPhone Safari on iOS 26.3.1.
 - **Phase 2.** Build the Dorm Room vertical slice. Verify the outfit and sound gesture, puzzle and hints, hotspot feedback, and cold-start and mid-puzzle resume.
 - **Remaining zones.** Hallway, Campus Bar, Recording Studio, Underground Tunnels, and Reveal. Each playable zone needs art, usable hotspots, relevant items and NPCs, a tested puzzle and hint ladder, and a cold tester who can finish with the designed hints. Test tunnel and reveal checkpoints, the keepsake, and replay.
 - **Release.** Check installation, two-device save transfer, offline behavior, simulated eviction recovery, cache size, and transition timing. Run the acceptance suite on Simulator and check installation, touch, audio, and timing on a physical iPhone.
+
+## Dorm Room design
+
+- Start on the room art with Ariel's portrait dialogue and a wardrobe cue. After outfit confirmation, stay on the room view for the lock click, its caption, and Ariel's reaction.
+- The lockbox in the drawer orders three clues by its engraved integral, football, and heart. Use the notebook for the integral, the deflated ball for the second digit, and the back of Violaine's photo for the third. The player must tap the hidden mattress under the bed and confirm moving it to reach the ball. Blow into the microphone to inflate it, with a touch fallback if microphone access is unavailable.
+- The torn page in the jacket pocket shows only three coordinates. Explain their meaning in a later stage. Keep the laptop track and board-game unlock optional.
+- Open the lockbox to learn Elie's emergency signal. Tap directly on the zoomed-in radiator to knock. Accept the correct count regardless of timing after the box has been opened. Elie answers and opens the door to the Hallway.
+
+## Future features
+
+- **Typed actions.** Explore a text box that accepts one natural-language action at a time. A small language model could map the request to an authored game action shared with the tap controls. The game validates the action against the current scene and owns its effects. Keep any hosted API key server-side and give required actions a local fallback so players can finish offline. Defer this feature until after the first version.
