@@ -1,0 +1,77 @@
+name: Publish GitHub Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Full SHA of the approved commit on main with passing CI
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify selected commit
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo 'Enter a full lowercase commit SHA.' >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$SOURCE_SHA" "$GITHUB_SHA"; then
+            echo 'Select a commit on main.' >&2
+            exit 1
+          fi
+          conclusion=$(gh run list --workflow ci.yml --commit "$SOURCE_SHA" --branch main --event push --limit 1 --json conclusion --jq '.[0].conclusion')
+          if [[ "$conclusion" != 'success' ]]; then
+            echo 'The selected commit must have a successful main-branch CI run.' >&2
+            exit 1
+          fi
+          git checkout --detach "$SOURCE_SHA"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish selected commit
+        id: publish
+        uses: actions/deploy-pages@v4
+      - name: Record published commit
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          PAGE_URL: ${{ steps.publish.outputs.page_url }}
+        run: |
+          printf 'Published `%s` to %s.\n' "$SOURCE_SHA" "$PAGE_URL" >> "$GITHUB_STEP_SUMMARY"
