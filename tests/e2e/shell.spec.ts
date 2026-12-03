@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const base = '/ariel_game/'
+const fixtures = base + 'fixtures.html'
 
 async function solveAtrium(page: Page) {
   await page.getByRole('button', { name: 'Bench', exact: true }).click()
@@ -26,7 +27,7 @@ async function seedPhaseZeroSave(page: Page, zoneId: string) {
 }
 
 test('serves the installable shell and resumes offline under the Pages prefix', async ({ page, context, request }) => {
-  await page.goto(base)
+  await page.goto(fixtures)
   await expect(page.getByRole('heading', { name: 'Fixture Atrium' })).toBeVisible()
   const manifestURL = await page.locator('link[rel=manifest]').evaluate((link: HTMLLinkElement) => link.href)
   expect(new URL(manifestURL).pathname).toBe(base + 'manifest.webmanifest')
@@ -65,7 +66,7 @@ test('serves the installable shell and resumes offline under the Pages prefix', 
   await context.setOffline(true)
   await page.close()
   const relaunched = await context.newPage()
-  await relaunched.goto(base)
+  await relaunched.goto(fixtures)
   await expect(relaunched.getByRole('heading', { name: 'Fixture Archive' })).toBeVisible()
   await expect(relaunched.getByText('Checkpoint 1')).toBeVisible()
   await expect(relaunched.getByRole('button', { name: 'Continue' })).toBeDisabled()
@@ -77,7 +78,7 @@ test('serves the installable shell and resumes offline under the Pages prefix', 
 })
 
 test('copies progress between independent storage contexts and rejects invalid replacements', async ({ page, browser }) => {
-  await page.goto(base)
+  await page.goto(fixtures)
   await solveAtrium(page)
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Desk drawer' }).click()
@@ -88,7 +89,7 @@ test('copies progress between independent storage contexts and rejects invalid r
   const clean = await browser.newContext()
   try {
     const target = await clean.newPage()
-    await target.goto(new URL(base, page.url()).href)
+    await target.goto(new URL(fixtures, page.url()).href)
     await expect(target.getByRole('heading', { name: 'Fixture Atrium' })).toBeVisible()
     await target.getByRole('textbox', { name: 'Import save code' }).fill(code)
     await target.getByRole('button', { name: 'Import and replace' }).click()
@@ -106,7 +107,7 @@ test('copies progress between independent storage contexts and rejects invalid r
 })
 
 test('shows recovery for a removed zone and keeps its original save across reloads', async ({ page }) => {
-  await page.goto(base)
+  await page.goto(fixtures)
   await expect(page.getByRole('heading', { name: 'Fixture Atrium' })).toBeVisible()
   await page.getByRole('button', { name: 'Export save' }).click()
   const replacement = await page.getByRole('textbox', { name: 'Exported save code' }).inputValue()
@@ -129,7 +130,7 @@ test('shows recovery for a removed zone and keeps its original save across reloa
 })
 
 test('renders hotspot feedback, ordered hints, item use and solved progress after a reload', async ({ page }) => {
-  await page.goto(base)
+  await page.goto(fixtures)
   const panel = page.getByRole('button', { name: 'Brass panel' })
   const bench = page.getByRole('button', { name: 'Bench', exact: true })
   const token = page.getByRole('button', { name: 'Brass token' })
@@ -171,7 +172,7 @@ test('renders hotspot feedback, ordered hints, item use and solved progress afte
 })
 
 test('opens a Phase 0 checkpoint in its original zone and continues through gameplay', async ({ page }) => {
-  await page.goto(base)
+  await page.goto(fixtures)
   await expect(page.getByRole('heading', { name: 'Fixture Atrium' })).toBeVisible()
   await seedPhaseZeroSave(page, 'archive')
 
