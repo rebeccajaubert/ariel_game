@@ -2,6 +2,7 @@ import roomArt from '../visuals/dorm-room/room.jpg'
 import wardrobeArt from '../visuals/dorm-room/wardrobe_menu.jpg'
 import arielArt from '../visuals/general/main_character.png'
 import { createDialogue } from './game/dialogue'
+import { registerOfflineShell } from './pwa'
 import './dorm-room.css'
 
 const openingLine = 'I should get dressed. I have class soon.'
@@ -47,3 +48,5 @@ scene.append(room, wardrobeView)
 wardrobe.addEventListener('click', () => wardrobeView.showModal())
 close.addEventListener('click', () => wardrobeView.close())
 wardrobeView.addEventListener('close', () => wardrobe.focus())
+
+void registerOfflineShell(document.getElementById('offline-status')!)

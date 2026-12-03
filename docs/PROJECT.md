@@ -35,6 +35,7 @@ A single-player, installable campus escape game for iPhone Safari on iOS 26.3.1.
 
 ## Dorm Room design
 
+- The app has one Home Screen identity and starts the Dorm Room at the site root. The old Dorm Room preview URL redirects to the root. During fixture testing, the Fixture saves link opens the existing save flow on the same origin. Online launches at the root check the network for the current page and fall back to the cached build offline.
 - Start on the room art with Ariel's portrait dialogue and a wardrobe cue. After outfit confirmation, stay on the room view for the lock click, its caption, and Ariel's reaction.
 - The lockbox in the drawer orders three clues by its engraved integral, football, and heart. Use the notebook for the integral, the deflated ball for the second digit, and the back of Violaine's photo for the third. The player must tap the hidden mattress under the bed and confirm moving it to reach the ball. Blow into the microphone to inflate it, with a touch fallback if microphone access is unavailable.
 - The torn page in the jacket pocket shows only three coordinates. Explain their meaning in a later stage. Keep the laptop track and board-game unlock optional.

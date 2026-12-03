@@ -30,10 +30,22 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (request.mode === 'navigate') url.search = ''
-  const target = request.mode === 'navigate' && url.href === scope ? shell : url.href
+  const isGameLaunch = request.mode === 'navigate' && (url.href === scope || url.href === shell)
+  const target = isGameLaunch ? shell : url.href
   if (!assets.has(target)) return
   event.respondWith((async () => {
     const cache = await caches.open(cacheName)
+    if (isGameLaunch) {
+      try {
+        const response = await fetch(request, { cache: 'no-cache' })
+        if (response.ok) return response
+        return await cache.match(target) ?? response
+      } catch (error) {
+        const saved = await cache.match(target)
+        if (saved) return saved
+        throw error
+      }
+    }
     return await cache.match(target) ?? fetch(request)
   })())
 })

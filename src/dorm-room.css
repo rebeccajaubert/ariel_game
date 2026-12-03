@@ -91,3 +91,23 @@ body {
   font-size: 26px;
   cursor: pointer;
 }
+
+.fixture-link {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
+  padding: 7px 10px;
+  border-radius: 4px;
+  background: #201b18;
+  color: #fff3c8;
+  font: 14px system-ui, sans-serif;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

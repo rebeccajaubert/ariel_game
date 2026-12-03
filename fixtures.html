@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#151c22">
+    <link rel="manifest" href="%BASE_URL%manifest.webmanifest">
+    <link rel="apple-touch-icon" href="%BASE_URL%icon-180.png">
+    <meta name="apple-mobile-web-app-title" content="Docteur X">
+    <title>Docteur X</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Docteur X</h1>
+        <p id="offline-status" hidden></p>
+      </header>
+
+      <section aria-labelledby="zone-title">
+        <h2 id="zone-title" tabindex="-1">Loading progress…</h2>
+        <p id="checkpoint" hidden></p>
+        <div id="gameplay"></div>
+        <p id="status" role="status"></p>
+      </section>
+
+      <section aria-labelledby="transfer-title">
+        <h2 id="transfer-title">Save transfer</h2>
+        <p>Copy a save code to move progress between Safari and the Home Screen app. Anyone with the code can read your progress.</p>
+        <button id="export" type="button" disabled>Export save</button>
+        <label id="export-field" hidden>
+          Exported save code
+          <textarea id="export-code" rows="2" readonly spellcheck="false" autocapitalize="off"></textarea>
+        </label>
+        <form id="import-form">
+          <label>
+            Import save code
+            <textarea id="import-code" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" required></textarea>
+          </label>
+          <button id="import" type="submit" disabled>Import and replace</button>
+        </form>
+      </section>
+
+      <noscript>Enable JavaScript to open the game and access your saves.</noscript>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

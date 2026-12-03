@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-test('Ariel cues the wardrobe in the Dorm Room opening', async ({ page, request }) => {
-  await page.goto('/ariel_game/dorm-room.html')
+test('Ariel cues the wardrobe in the Dorm Room opening', async ({ page, context, request }) => {
+  await page.goto('/ariel_game/')
   const manifestURL = await page.locator('link[rel="manifest"]').evaluate((link: HTMLLinkElement) => link.href)
   const manifest = await (await request.get(manifestURL)).json()
   expect(manifest.short_name).toBe('Docteur X')
@@ -24,4 +24,13 @@ test('Ariel cues the wardrobe in the Dorm Room opening', async ({ page, request 
   await expect(menu).toBeHidden()
   await expect(page.getByAltText('Ariel')).toBeHidden()
   await expect(wardrobe).toBeFocused()
+
+  await page.goto('/ariel_game/dorm-room.html')
+  await expect(page).toHaveURL(new URL('/ariel_game/', page.url()).href)
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
+  await context.setOffline(true)
+  await page.reload()
+  await expect(wardrobe).toBeVisible()
+  await page.getByRole('link', { name: 'Fixture saves' }).click()
+  await expect(page.getByRole('heading', { name: 'Fixture Atrium' })).toBeVisible()
 })
