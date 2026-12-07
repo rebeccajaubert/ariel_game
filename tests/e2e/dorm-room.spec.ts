@@ -1,7 +1,16 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+async function tapThought(page: Page, line: string | RegExp) {
+  const thought = page.getByText(line)
+  await expect(thought).toBeVisible()
+  const bounds = await thought.boundingBox()
+  if (!bounds) throw new Error('Réplique d’Ariel introuvable')
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+}
 
 test('Ariel cues the wardrobe in the Dorm Room opening', async ({ page, context, request }) => {
   await page.goto('/ariel_game/')
+  await expect(page.locator('.room-release')).toHaveText('Aperçu local')
   const manifestURL = await page.locator('link[rel="manifest"]').evaluate((link: HTMLLinkElement) => link.href)
   const manifest = await (await request.get(manifestURL)).json()
   expect(manifest.short_name).toBe('Docteur X')
@@ -127,7 +136,7 @@ test('resumes the confirmed outfit and progress after closing the page', async (
   const root = '/ariel_game/'
   await page.goto(root)
   await page.getByRole('button', { name: 'Inventaire', exact: true }).click()
-  await expect(page.getByText(/Boîte ajoutée/)).toBeHidden()
+  await expect(page.getByText('Touche la sacoche pour ouvrir ton inventaire.', { exact: true })).toBeHidden()
   const emptyInventory = page.getByRole('dialog', { name: 'Inventaire' })
   await expect(emptyInventory.getByText('Aucun objet pour l’instant.')).toBeVisible()
   await emptyInventory.getByRole('button', { name: 'Fermer' }).click()
@@ -171,7 +180,9 @@ test('resumes the confirmed outfit and progress after closing the page', async (
     await expect(resumed.getByText(line)).toBeVisible()
   }
   await next.click()
-  await expect(resumed.getByText(/Touche les endroits à fouiller/)).toBeVisible()
+  const searchTutorial = resumed.getByText(/Touche les endroits à fouiller/)
+  await expect(searchTutorial).toBeVisible()
+  await expect(searchTutorial).toBeHidden()
   const roomBackground = await resumed.locator('.room > img').first().getAttribute('src')
   const drawers = resumed.getByRole('button', { name: 'Fouiller les tiroirs' })
   const drawerPicker = resumed.getByRole('dialog', { name: 'Quel tiroir ouvrir ?' })
@@ -190,8 +201,14 @@ test('resumes the confirmed outfit and progress after closing the page', async (
   await expect(openedDrawer).not.toHaveAttribute('src', roomBackground!)
   await expect(openedDrawer).toHaveAttribute('src', /zoom_desk_upper_drawer/)
   await resumed.getByRole('button', { name: 'Examiner la boîte' }).click()
-  await expect(resumed.getByRole('img', { name: /Boîte verrouillée/ })).toBeVisible()
-  await expect(resumed.getByText(/Boîte ajoutée/)).toBeVisible()
+  const closeUp = resumed.locator('.lockbox-closeup')
+  await expect(closeUp.getByRole('img', { name: /Boîte verrouillée/ })).toBeVisible()
+  await expect(closeUp).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(resumed.getByRole('dialog', { name: /Boîte verrouillée ajoutée/ })).toBeHidden()
+  await expect(resumed.getByText('Objet ajouté à l’inventaire', { exact: true })).toBeHidden()
+  await expect(resumed.getByRole('button', { name: 'Retour à la chambre' })).toBeFocused()
+  await expect(resumed.locator('.room-back-arrow')).toBeVisible()
+  await expect(resumed.getByText('Touche la sacoche pour ouvrir ton inventaire.', { exact: true })).toBeVisible()
   await expect(resumed.getByText(/Putain, j’ai aussi oublié le code/)).toBeVisible()
   await next.click()
   await expect(resumed.getByText(/Je me suis laissé un indice/)).toBeVisible()
@@ -204,10 +221,13 @@ test('resumes the confirmed outfit and progress after closing the page', async (
   await expect(box).toHaveAttribute('src', /box1/)
   await expect.poll(() => box.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   await expect(atDesk.getByText(/Je me suis laissé un indice/)).toBeVisible()
+  await expect(atDesk.locator('.room-back-arrow')).toBeVisible()
   await atDesk.getByRole('button', { name: /Réplique suivante/ }).click()
   await expect(atDesk.getByText(/Ces symboles gravés doivent m’aider à retrouver le code/)).toBeVisible()
   await expect(atDesk.getByRole('button', { name: 'Retour à la chambre', exact: true })).toBeVisible()
-  await atDesk.getByRole('button', { name: /Ces symboles gravés.*Retour à la chambre/ }).click()
+  await tapThought(atDesk, /Ces symboles gravés doivent m’aider/)
+  await expect(box).toBeVisible()
+  await atDesk.getByRole('button', { name: 'Retour à la chambre', exact: true }).click()
   await expect(atDesk.getByText(/Il me faut les trois chiffres/)).toBeVisible()
   const prompt = atDesk.getByText('Cherche comment sortir de ta chambre.')
   await expect(prompt).toBeVisible()
@@ -215,10 +235,12 @@ test('resumes the confirmed outfit and progress after closing the page', async (
   await expect(atDesk.locator('.room > img').first()).toHaveAttribute('src', roomBackground!)
   await atDesk.getByRole('button', { name: 'Fouiller les tiroirs' }).click()
   const revisit = atDesk.getByRole('dialog', { name: 'Quel tiroir ouvrir ?' })
+  await expect(atDesk.getByText(/Il me faut les trois chiffres/)).toBeHidden()
   await expect(revisit.locator('.drawer-guide-arrow')).toBeHidden()
   await revisit.getByRole('button', { name: 'Haut' }).click()
   await expect(atDesk.locator('.room > img').first()).toHaveAttribute('src', /upper_drawer_after_pickup/)
   await expect(atDesk.getByRole('button', { name: 'Examiner la boîte' })).toHaveCount(0)
+  await expect(atDesk.locator('.room-back-arrow')).toBeHidden()
   await atDesk.getByRole('button', { name: 'Retour à la chambre', exact: true }).click()
 
   await atDesk.getByRole('button', { name: 'Inventaire', exact: true }).click()
@@ -231,10 +253,10 @@ test('resumes the confirmed outfit and progress after closing the page', async (
   await expect(inventory).toBeHidden()
   await expect(atDesk.getByRole('textbox', { name: 'Combinaison de la boîte' })).toBeFocused()
   await atDesk.getByRole('button', { name: 'Retour à la chambre', exact: true }).click()
-  await expect(atDesk.getByText(/Boîte ajoutée/)).toBeHidden()
+  await expect(atDesk.getByText('Touche la sacoche pour ouvrir ton inventaire.', { exact: true })).toBeHidden()
   await atDesk.reload()
   await expect(atDesk.getByRole('button', { name: 'Inventaire', exact: true })).toBeVisible()
-  await expect(atDesk.getByText(/Boîte ajoutée/)).toBeHidden()
+  await expect(atDesk.getByText('Touche la sacoche pour ouvrir ton inventaire.', { exact: true })).toBeHidden()
 
 })
 
@@ -292,7 +314,9 @@ test('inspects the notebook, saves the flashlight and zooms both frame groups', 
   await picker.getByRole('button', { name: 'Milieu' }).click()
   await page.getByRole('button', { name: 'Lire le carnet' }).click()
   await expect(page.getByRole('img', { name: /Carnet.*Intégrale/ })).toBeVisible()
-  await page.getByRole('button', { name: /Mes vieilles notes de maths.*Retour à la chambre/ }).click()
+  await tapThought(page, 'Mes vieilles notes de maths.')
+  await expect(page.getByRole('img', { name: /Carnet.*Intégrale/ })).toBeVisible()
+  await back.click()
   await expect(drawers).toBeFocused()
   await drawers.click()
   await picker.getByRole('button', { name: 'Bas' }).click()
@@ -322,6 +346,7 @@ test('inspects the notebook, saves the flashlight and zooms both frame groups', 
   for (const [label, asset] of [['bureau', /zoom_frames_desk/], ['lit', /zoom_frames_bed_wall/]] as const) {
     await page.getByRole('button', { name: `Examiner les cadres près du ${label}` }).click()
     await expect(page.locator('.room > img').first()).toHaveAttribute('src', asset)
+    await expect(page.getByText('J’adore ces photos', { exact: true })).toBeVisible()
     await back.click()
     await expect(drawers).toBeVisible()
   }
@@ -340,15 +365,27 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
   const back = page.getByRole('button', { name: 'Retour à la chambre', exact: true })
   const yes = page.getByRole('button', { name: 'Oui', exact: true })
   await page.getByRole('button', { name: 'Examiner les cadres près du bureau' }).click()
-  await page.getByRole('button', { name: 'Retourner la photo de Violaine' }).click()
+  await page.getByRole('button', { name: 'Retourner la photo', exact: true }).click()
   await yes.click()
   await yes.click()
-  await expect(page.getByRole('img', { name: /cadre de Violaine.*4/ })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Dos du cadre.*4/ })).toBeVisible()
+  await expect(page.getByText('Un 4 derrière la photo !', { exact: true })).toBeVisible()
   await back.click()
 
-  await page.getByRole('button', { name: 'Examiner le matelas sous le lit' }).click()
+  const roomBackdrop = page.locator('.room--base > img').first()
+  await expect(roomBackdrop).toHaveAttribute('src', /room-.*\.webp$/)
+  const roomArt = await roomBackdrop.boundingBox()
+  if (!roomArt) throw new Error('Illustration de la chambre introuvable')
+  const tapRoom = (x: number, y: number) => page.mouse.click(roomArt.x + roomArt.width * x, roomArt.y + roomArt.height * y)
+  await tapRoom(.15, .78)
+  await expect(yes).toBeHidden()
+  await tapRoom(.36, .75)
   await yes.click()
+  const ballPickup = page.getByRole('dialog', { name: /Ballon de foot ajouté/ })
+  await expect(ballPickup.getByText('Objet ajouté à l’inventaire', { exact: true })).toBeVisible()
+  await expect(ballPickup).toBeHidden()
   await expect(page.getByRole('img', { name: 'Ballon dégonflé.' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Essayer de le regonfler' })).toBeVisible()
   await back.click()
   await page.reload()
   await page.getByText('Mode DEV · Partie de test', { exact: true }).click()
@@ -357,31 +394,50 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
   await expect(page.getByText(/souffle dedans/i)).toBeHidden()
   await page.getByRole('button', { name: 'Indice', exact: true }).click()
   const hint = page.getByRole('dialog', { name: 'Indice' })
+  await expect(hint.getByRole('button', { name: 'Retrouver le code d’urgence' })).toBeVisible()
+  await expect(hint).not.toContainText('souffle dedans')
+  await hint.getByRole('button', { name: 'Le ballon' }).click()
+  await expect(hint).toContainText('ce qui lui manque')
+  const more = hint.getByRole('button', { name: 'Un indice plus précis' })
+  await more.click()
+  await expect(hint).not.toContainText('souffle dedans')
+  await more.click()
   await expect(hint).toContainText('souffle dedans')
+  await expect(more).toBeHidden()
+  await hint.getByRole('button', { name: 'Changer de piste' }).click()
+  await hint.getByRole('button', { name: 'Retrouver le code d’urgence' }).click()
+  await expect(hint).not.toContainText('tiroir du haut')
+  await expect(more).toBeVisible()
   await hint.getByRole('button', { name: 'Fermer' }).click()
-  await page.getByRole('button', { name: 'Activer le micro' }).click()
+  await expect(page.getByText('Comment puis-je le regonfler… ?', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Activer le micro' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Essayer de le regonfler' }).click()
   await page.getByRole('button', { name: 'Gonfler à la main' }).click()
   await expect(page.getByRole('img', { name: /Ballon gonflé.*7/ })).toBeVisible()
+  await expect(page.locator('.room-conversation')).toBeEmpty()
   await back.click()
 
   await page.getByRole('button', { name: 'Fouiller les tiroirs' }).click()
   await page.getByRole('button', { name: 'Haut' }).click()
   await page.getByRole('button', { name: 'Examiner la boîte' }).click()
+  await expect(page.getByRole('dialog', { name: /Boîte verrouillée ajoutée/ })).toBeHidden()
   const next = page.getByRole('button', { name: /Réplique suivante/ })
   await next.click()
   await next.click()
   const combination = page.getByRole('textbox', { name: 'Combinaison de la boîte' })
   await expect(combination).toBeHidden()
-  await page.getByRole('button', { name: /Ces symboles gravés.*Retour à la chambre/ }).click()
+  await back.click()
   await expect(page.getByRole('button', { name: 'Reprendre la boîte' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Inventaire', exact: true }).click()
   await page.getByRole('button', { name: 'Boîte verrouillée' }).click()
+  await expect(page.locator('.room-back-arrow')).toBeHidden()
   await combination.fill('000')
   await page.getByRole('button', { name: 'Essayer le code' }).click()
   await expect(page.getByText('La boîte reste fermée, c’est le mauvais code.', { exact: true })).toBeVisible()
   await combination.fill('674')
   await page.getByRole('button', { name: 'Essayer le code' }).click()
   await expect(page.getByRole('img', { name: /Boîte ouverte.*REGIS/ })).toBeVisible()
+  await expect(page.getByText(/il faut onze coups/)).toBeVisible()
   await page.getByRole('button', { name: 'Inventaire', exact: true }).click()
   const bag = page.getByRole('dialog', { name: 'Inventaire' })
   await expect(bag.getByRole('button', { name: 'Ballon de foot' }).locator('img')).toHaveAttribute('src', /football_with_digit/)
@@ -392,10 +448,169 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
   await page.getByRole('button', { name: 'Examiner le radiateur' }).click()
   await expect(page.locator('.radiator-cutout')).toBeVisible()
   const knock = page.getByRole('button', { name: 'Taper sur le radiateur' })
+  await page.clock.install()
   for (let count = 0; count < 4; count++) await knock.click()
-  await expect(page.locator('.room > img').first()).toHaveAttribute('src', /hall_dorm/)
+  await page.clock.fastForward(1500)
+  await expect(knock).toBeVisible()
+  for (let count = 4; count < 10; count++) await knock.click()
+  await expect(page.locator('.puzzle-controls')).toContainText('• '.repeat(10).trim())
+  await expect(knock).toBeVisible()
+  await knock.click()
+  await expect(page.getByRole('img', { name: 'Corridor', exact: true })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Elie', exact: true })).toBeVisible()
   await page.reload()
-  await expect(page.getByText(/Elie a reconnu le signal/)).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Corridor', exact: true })).toBeVisible()
+
+  const previous = page.getByRole('button', { name: 'Étape précédente' })
+  await previous.click()
+  await expect(knock).toBeVisible()
+  await expect(page.getByText('Onze coups sur le radiateur. Elie devrait reconnaître le signal.')).toBeVisible()
+  await page.getByRole('button', { name: 'Inventaire', exact: true }).click()
+  await expect(bag.getByRole('button', { name: 'Ballon de foot' }).locator('img')).toHaveAttribute('src', /football_with_digit/)
+  await expect(bag.getByRole('button', { name: 'Boîte ouverte' })).toBeVisible()
+  await bag.getByRole('button', { name: 'Fermer' }).click()
+
+  await previous.click()
+  await expect(page.getByRole('img', { name: /Boîte ouverte.*REGIS/ })).toBeVisible()
+  await previous.click()
+  await expect(page.getByRole('img', { name: /Boîte verrouillée.*Intégrale/ })).toBeVisible()
+  await expect(combination).toBeVisible()
+  await expect(combination).toHaveValue('')
+  await page.reload()
+  await expect(combination).toBeVisible()
+  await page.getByRole('button', { name: 'Inventaire', exact: true }).click()
+  await expect(bag.getByRole('button', { name: 'Ballon de foot' }).locator('img')).toHaveAttribute('src', /football_with_digit/)
+  await expect(bag.getByRole('button', { name: 'Boîte verrouillée' })).toBeVisible()
+  await bag.getByRole('button', { name: 'Fermer' }).click()
+
+  await combination.fill('674')
+  await page.getByRole('button', { name: 'Essayer le code' }).click()
+  await expect(page.getByRole('img', { name: /Boîte ouverte.*REGIS/ })).toBeVisible()
+  await previous.click()
+  await expect(combination).toHaveValue('')
+  await previous.click()
+  await expect(page.getByText(/Ces symboles gravés doivent m’aider/)).toBeVisible()
+})
+
+test('DEV Suivant previews each scene and resumes in the saved room', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  const nextScene = page.getByRole('button', { name: 'Suivant', exact: true })
+  const cast = page.locator('.room-cast').getByRole('img')
+  const scenes = [
+    { name: 'Corridor', characters: ['Elie'] },
+    { name: 'Hallway', characters: ['Personnage 6', 'Personnage 12', 'Personnage 13'] },
+    { name: 'Cuisine', characters: ['Personnage 4'] },
+    { name: 'Campus-bar', characters: ['Personnage 1'] },
+    { name: 'Studio d’enregistrement', characters: ['Personnage 2'] },
+  ]
+
+  for (const { name, characters } of scenes) {
+    await nextScene.click()
+    const backdrop = page.getByRole('img', { name, exact: true })
+    await expect(backdrop).toBeVisible()
+    await expect(cast).toHaveCount(characters.length)
+    for (const [index, character] of characters.entries()) {
+      await expect(cast.nth(index)).toHaveAccessibleName(character)
+    }
+    for (const image of [backdrop, ...await cast.all()]) {
+      await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0)
+    }
+    const artBounds = await backdrop.evaluate((image: HTMLImageElement) => {
+      const bounds = image.getBoundingClientRect()
+      const scale = Math.min(bounds.width / image.naturalWidth, bounds.height / image.naturalHeight)
+      return { width: image.naturalWidth * scale, height: image.naturalHeight * scale }
+    })
+    const castBounds = (await page.locator('.room-cast').boundingBox())!
+    expect(castBounds.width).toBeCloseTo(artBounds.width, 0)
+    expect(castBounds.height).toBeCloseTo(artBounds.height, 0)
+    for (const image of await cast.all()) {
+      const hasTransparentBackground = await image.evaluate((element: HTMLImageElement) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = element.naturalWidth
+        canvas.height = element.naturalHeight
+        const context = canvas.getContext('2d')!
+        context.drawImage(element, 0, 0)
+        return context.getImageData(0, 0, 1, 1).data[3] === 0
+      })
+      expect(hasTransparentBackground).toBe(true)
+      const bounds = (await image.boundingBox())!
+      expect(bounds.x).toBeGreaterThan(castBounds.x)
+      expect(bounds.x + bounds.width).toBeLessThan(castBounds.x + castBounds.width)
+      expect(bounds.y).toBeGreaterThan(castBounds.y)
+      expect(bounds.y + bounds.height).toBeLessThan(castBounds.y + castBounds.height)
+    }
+    await expect(page.locator('.room-conversation')).toBeEmpty()
+    if (name === 'Hallway') {
+      await page.reload()
+      await expect(backdrop).toBeVisible()
+      await expect(nextScene).toBeEnabled()
+    }
+  }
+  await expect(nextScene).toBeDisabled()
+  const previous = page.getByRole('button', { name: 'Étape précédente' })
+  for (const { name } of scenes.slice(0, -1).reverse()) {
+    await previous.click()
+    await expect(page.getByRole('img', { name, exact: true })).toBeVisible()
+  }
+  await previous.click()
+  await expect(page.getByRole('button', { name: 'Ouvrir l’armoire' })).toBeVisible()
+  await page.getByRole('button', { name: 'Repartir de zéro' }).click()
+  await expect(page.getByRole('button', { name: 'Ouvrir l’armoire' })).toBeVisible()
+})
+
+test('listens only after choosing to inflate and reveals the digit after a breath', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: {
+        async getUserMedia() {
+          document.body.dataset.microphone = 'listening'
+          return {
+            getTracks: () => [{ stop: () => { document.body.dataset.microphone = 'stopped' } }],
+          }
+        },
+      },
+    })
+    class TestAudioContext {
+      async resume() {}
+      async close() {}
+      createMediaStreamSource() { return { connect() {} } }
+      createAnalyser() {
+        return {
+          fftSize: 32,
+          getFloatTimeDomainData(samples: Float32Array) {
+            samples.fill(document.body.dataset.breath === 'detected' ? 0.2 : 0)
+          },
+        }
+      }
+    }
+    Object.defineProperty(window, 'AudioContext', { value: TestAudioContext })
+  })
+  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.getByLabel('Point de départ').selectOption('searching')
+  await page.getByRole('button', { name: 'Démarrer ici' }).click()
+  await page.getByText('Mode DEV · Partie de test', { exact: true }).click()
+  await page.getByRole('button', { name: 'Examiner le matelas sous le lit' }).click()
+  await page.getByRole('button', { name: 'Oui', exact: true }).click()
+
+  const attempt = page.getByRole('button', { name: 'Essayer de le regonfler' })
+  const body = page.locator('body')
+  const deflated = page.getByRole('img', { name: 'Ballon dégonflé.' })
+  await expect(attempt).toBeEnabled()
+  expect(await body.getAttribute('data-microphone')).toBeNull()
+  await attempt.click()
+  await expect(body).toHaveAttribute('data-microphone', 'listening')
+  await expect(attempt).toBeDisabled()
+  await expect(deflated).toBeVisible()
+  await page.evaluate(() => { document.body.dataset.breath = 'detected' })
+  await expect(page.getByRole('img', { name: /Ballon gonflé.*7/ })).toBeVisible()
+  await expect(body).toHaveAttribute('data-microphone', 'stopped')
+  await expect(attempt).toBeHidden()
+  await expect(page.locator('.room-conversation')).toBeEmpty()
+  await page.reload()
+  await expect(page.getByRole('img', { name: /Ballon gonflé.*7/ })).toBeVisible()
+  await expect(page.locator('.room-conversation')).toBeEmpty()
+  await page.getByRole('button', { name: 'Retour à la chambre', exact: true }).click()
+  await expect(page.locator('.room--base')).toBeVisible()
 })
 
 test('opens the supplied laptop screens and saves the item found under the rug', async ({ page }) => {
@@ -408,10 +623,22 @@ test('opens the supplied laptop screens and saves the item found under the rug',
   const back = page.getByRole('button', { name: 'Retour à la chambre', exact: true })
   await page.getByRole('button', { name: 'Examiner l’ordinateur' }).click()
   await expect(background).toHaveAttribute('src', /laptop_home/)
-  await page.getByRole('button', { name: 'Messagerie' }).click()
+  await expect(page.locator('.room-conversation')).toBeEmpty()
+  const art = await background.boundingBox()
+  if (!art) throw new Error('Écran de l’ordinateur introuvable')
+  await page.mouse.click(art.x + art.width * .315, art.y + art.height * .39)
+  await expect(background).toHaveAttribute('src', /laptop_doc/)
+  await page.mouse.click(art.x + art.width * .61, art.y + art.height * .58)
   await expect(background).toHaveAttribute('src', /laptop_mail/)
-  await expect(page.getByText(/mon nom dessus/)).toBeVisible()
+  await expect(page.getByText(/mon nom dessus/)).toHaveCount(0)
+  await tapThought(page, 'C’est qui ce malade ? De quoi il parle ?')
+  await expect(background).toHaveAttribute('src', /laptop_mail/)
   await page.getByRole('button', { name: 'Documents' }).click()
+  await expect(background).toHaveAttribute('src', /laptop_doc/)
+  await expect(page.locator('.room-conversation')).toBeEmpty()
+  await page.mouse.click(art.x + art.width * .365, art.y + art.height * .30)
+  await page.getByText('Je suis chaud', { exact: true }).waitFor()
+  await tapThought(page, 'Je suis chaud')
   await expect(background).toHaveAttribute('src', /laptop_doc/)
   await back.click()
 
@@ -422,7 +649,9 @@ test('opens the supplied laptop screens and saves the item found under the rug',
   const collect = page.getByRole('button', { name: 'Ramasser le joint' })
   await collect.click()
   const pickup = page.getByRole('dialog', { name: 'Joint roulé ajouté à l’inventaire' })
-  await expect(pickup.getByRole('img', { name: 'Joint roulé' })).toHaveAttribute('src', /jay\.jpg/)
+  const jointArt = pickup.getByRole('img', { name: 'Joint roulé' })
+  await expect(jointArt).toHaveAttribute('src', /jay\.jpg/)
+  await expect(jointArt).toHaveCSS('object-fit', 'contain')
   await expect(pickup).toBeHidden()
   await expect(background).toHaveAttribute('src', /room-.*\.webp$/)
   await page.reload()
@@ -432,7 +661,13 @@ test('opens the supplied laptop screens and saves the item found under the rug',
   await expect(background).toHaveAttribute('src', /room-.*\.webp$/)
   await expect(collect).toBeHidden()
   await page.getByRole('button', { name: 'Inventaire', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Inventaire' }).getByRole('button', { name: 'Joint roulé' })).toBeVisible()
+  const joint = page.getByRole('dialog', { name: 'Inventaire' }).getByRole('button', { name: 'Joint roulé' })
+  await expect(joint).toBeVisible()
+  await expect.poll(() => joint.evaluate(button => {
+    const item = button.getBoundingClientRect()
+    const image = button.querySelector('img')!.getBoundingClientRect()
+    return image.top >= item.top && image.bottom <= item.bottom
+  })).toBe(true)
 })
 
 test('the optional board game saves unique finds and ends with Ariel’s thought', async ({ page }) => {
@@ -468,6 +703,9 @@ test('the optional board game saves unique finds and ends with Ariel’s thought
   await expect(zone(1, 2)).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Indice', exact: true }).click()
   const hint = page.getByRole('dialog', { name: 'Indice' })
+  await hint.getByRole('button', { name: 'Les sept différences' }).click()
+  await expect(hint).not.toContainText('au centre')
+  await hint.getByRole('button', { name: 'Un indice plus précis' }).click()
   await expect(hint).toContainText('au centre')
   await hint.getByRole('button', { name: 'Fermer' }).click()
   await back.click()
@@ -484,7 +722,105 @@ test('the optional board game saves unique finds and ends with Ariel’s thought
   await expect(ending).toBeVisible()
   await page.reload()
   await expect(ending).toBeVisible()
-  await page.getByRole('button', { name: /Ariel.*pas le moment/ }).click()
+  await tapThought(page, /pas le moment/)
+  await expect(counter(7)).toBeVisible()
+  await back.click()
   await expect(boardGame).toBeVisible()
   await expect(page.getByRole('button', { name: 'Fouiller les tiroirs' })).toBeVisible()
+})
+
+test('finds the lighter in the jacket pocket and keeps it after reloading', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.getByLabel('Point de départ').selectOption('searching')
+  await page.getByRole('button', { name: 'Démarrer ici' }).click()
+  await page.getByText('Mode DEV · Partie de test', { exact: true }).click()
+  await page.getByRole('button', { name: 'Examiner la veste sur la chaise' }).click()
+  const pocket = page.getByRole('button', { name: 'Fouiller la poche de la veste' })
+  await pocket.click()
+  const pickup = page.getByRole('dialog', { name: 'Briquet ajouté à l’inventaire' })
+  await expect(pickup.getByRole('img', { name: 'Briquet' })).toHaveAttribute('src', /lighter-.*\.webp$/)
+  await expect(pickup).toBeHidden()
+  await page.reload()
+  await expect(page.locator('.room--jacket')).toBeVisible()
+  await expect(pocket).toBeHidden()
+  await page.getByRole('button', { name: 'Inventaire', exact: true }).click()
+  const bag = page.getByRole('dialog', { name: 'Inventaire' })
+  const lighter = bag.getByRole('button', { name: 'Briquet' })
+  await expect(lighter).toHaveCount(1)
+  await lighter.click()
+  await expect(bag.getByRole('img', { name: 'Briquet' })).toBeVisible()
+})
+
+
+test('opens the visible desk objects directly from the jacket close-up', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.getByLabel('Point de départ').selectOption('searching')
+  await page.getByRole('button', { name: 'Démarrer ici' }).click()
+  await page.getByText('Mode DEV · Partie de test', { exact: true }).click()
+  const jacket = page.getByRole('button', { name: 'Examiner la veste sur la chaise' })
+  const back = page.getByRole('button', { name: 'Retour à la chambre', exact: true })
+  const background = page.locator('.room > img').first()
+  const roomBounds = await page.locator('.room--base').boundingBox()
+  if (!roomBounds) throw new Error('Illustration de la chambre introuvable')
+  const tapRoom = (x: number, y: number) =>
+    page.mouse.click(roomBounds.x + roomBounds.width * x, roomBounds.y + roomBounds.height * y)
+  await tapRoom(.92, .527)
+  await expect(background).toHaveAttribute('src', /boardgame/)
+  await back.click()
+  await expect(page.locator('.room--base')).toBeVisible()
+  await tapRoom(.87, .57)
+  const drawerPicker = page.getByRole('dialog', { name: 'Quel tiroir ouvrir ?' })
+  await expect(drawerPicker).toBeVisible()
+  await drawerPicker.getByRole('button', { name: 'Annuler' }).click()
+  for (const [x, y, art, label] of [[.79, .52, /laptop_home/, 'Examiner l’ordinateur'], [.94, .66, /boardgame/, 'Examiner le jeu de société']] as const) {
+    await jacket.click()
+    const zoom = page.locator('.room--jacket')
+    await expect(zoom.getByRole('button', { name: label })).toBeVisible()
+    const bounds = await zoom.boundingBox()
+    if (!bounds) throw new Error('Gros plan de la veste introuvable')
+    await page.mouse.click(bounds.x + bounds.width * x, bounds.y + bounds.height * y)
+    await expect(background).toHaveAttribute('src', art)
+    await back.click()
+  }
+  await jacket.click()
+  await expect(page.getByRole('button', { name: 'Fouiller les tiroirs' })).toBeVisible()
+  const room = await page.locator('.room--jacket').boundingBox()
+  if (!room) throw new Error('Gros plan de la veste introuvable')
+  const handle = { x: room.x + room.width * .886, y: room.y + room.height * .813 }
+  await expect.poll(() => page.evaluate(({ x, y }) =>
+    document.elementFromPoint(x, y)?.classList.contains('drawer-hotspot'), handle)).toBe(true)
+  await page.mouse.click(room.x + room.width * .87, room.y + room.height * .67)
+  await expect(background).toHaveAttribute('src', /zoom_desk/)
+  await page.mouse.click(handle.x, handle.y)
+  await expect(page.getByRole('dialog', { name: 'Quel tiroir ouvrir ?' })).toBeVisible()
+})
+
+test('opens visible desk objects from the drawer close-ups', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.getByLabel('Point de départ').selectOption('foundBox')
+  await page.getByRole('button', { name: 'Démarrer ici' }).click()
+  await page.getByText('Mode DEV · Partie de test', { exact: true }).click()
+  await page.getByRole('button', { name: 'Examiner la boîte' }).click()
+  const back = page.getByRole('button', { name: 'Retour à la chambre' })
+  await back.click()
+
+  const drawers = page.getByRole('button', { name: 'Fouiller les tiroirs' })
+  const picker = page.getByRole('dialog', { name: 'Quel tiroir ouvrir ?' })
+  const background = page.locator('.room > img').first()
+  const routes = [
+    { drawer: 'Haut', drawerArt: /upper_drawer_after_pickup/, x: .80, y: .662, objectArt: /boardgame/ },
+    { drawer: 'Haut', drawerArt: /upper_drawer_after_pickup/, x: .41, y: .66, objectArt: /zoom_desk-/ },
+    { drawer: 'Milieu', drawerArt: /middle_drawer_with_notebook/, x: .66, y: .58, objectArt: /laptop_home/ },
+    { drawer: 'Bas', drawerArt: /bottom_drawer_with_flashlight/, x: .91, y: .38, objectArt: /zoom_frames_desk/ },
+  ]
+  for (const { drawer, drawerArt, x, y, objectArt } of routes) {
+    await drawers.click()
+    await picker.getByRole('button', { name: drawer }).click()
+    await expect(background).toHaveAttribute('src', drawerArt)
+    const closeup = await page.locator('.room--desk-closeup').boundingBox()
+    if (!closeup) throw new Error('Gros plan du bureau introuvable')
+    await page.mouse.click(closeup.x + closeup.width * x, closeup.y + closeup.height * y)
+    await expect(background).toHaveAttribute('src', objectArt)
+    await back.click()
+  }
 })

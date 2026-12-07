@@ -40,6 +40,13 @@ export const dormBox = {
   ],
 }
 
+export const dormSignal = {
+  knocksRequired: 11,
+  boxLine: 'REGIS… Pour notre signal d’urgence, il faut onze coups.',
+  radiatorLine: 'Onze coups sur le radiateur. Elie devrait reconnaître le signal.',
+  hint: 'Le mot dans la boîte parle du signal d’urgence. Tape onze fois sur le radiateur.',
+}
+
 export const dormLockSound = {
   lettering: 'CLIC !',
   announcement: 'Clic. Ça vient de la porte du couloir.',

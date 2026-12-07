@@ -4,6 +4,9 @@ import { defineConfig } from 'vite'
 import { webpArt } from './scripts/webp-art.ts'
 
 const worker = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8')
+const releaseSha = process.env.ARIEL_RELEASE_SHA
+if (releaseSha && !/^[0-9a-f]{40}$/.test(releaseSha)) throw new Error('Invalid ARIEL_RELEASE_SHA')
+
 const publicFiles = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']
 
 export default defineConfig({
@@ -14,6 +17,11 @@ export default defineConfig({
     },
   },
   plugins: [webpArt(), {
+    name: 'release-label',
+    transformIndexHtml(html) {
+      return html.replace('__ARIEL_RELEASE_LABEL__', releaseSha ? `Version ${releaseSha.slice(0, 8)}` : 'Aperçu local')
+    },
+  }, {
     name: 'offline-shell',
     apply: 'build',
     enforce: 'post',

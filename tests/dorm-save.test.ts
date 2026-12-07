@@ -20,3 +20,15 @@ it.each([
   await save.write(save.initial)
   expect((await openDormSave()).initial.inventory).toEqual(expected)
 })
+
+it('restores a missing lockbox when the save records its inspection', async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory())
+  const store = await openSaveStore()
+  await store.writeRecord('dorm-room', {
+    ...newDormProgress(), step: 'foundBox', view: 'room', boxLine: 1, inventory: ['joint'],
+  }, 0)
+  const save = await openDormSave()
+  expect(save.initial.inventory).toEqual(['joint', 'lockbox'])
+  await save.write(save.initial)
+  expect((await openDormSave()).initial.inventory).toEqual(['joint', 'lockbox'])
+})

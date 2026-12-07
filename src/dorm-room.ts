@@ -4,7 +4,6 @@ import laptopDocsArt from '../generated-art/dorm-room/laptop/laptop_doc.webp'
 import laptopMailArt from '../generated-art/dorm-room/laptop/laptop_mail.webp'
 import laptopHomeArt from '../generated-art/dorm-room/laptop/laptop_home.webp'
 import rugArt from '../generated-art/dorm-room/rug/corner_rug_jay.webp'
-import hallArt from '../generated-art/hallway/hall_dorm.webp'
 import radiatorArt from '../generated-art/dorm-room/radiator/zoom_radiator.webp'
 import openBoxArt from '../generated-art/dorm-room/desk/items/box1_open.webp'
 import inflatedBallArt from '../generated-art/dorm-room/under-bed/football_with_digit.webp'
@@ -19,11 +18,15 @@ import emptyDrawerArt from '../generated-art/dorm-room/desk/zoom_desk_upper_draw
 import roomArt from '../generated-art/dorm-room/room.webp'
 import deskArt from '../generated-art/dorm-room/desk/zoom_desk.webp'
 import openDrawerArt from '../generated-art/dorm-room/desk/zoom_desk_upper_drawer_with_box.webp'
-import { items } from './content/items'
+import { items, type ItemId } from './content/items'
 import arielArt from '../generated-art/general/characters/main_character.webp'
 import lockClick from './audio/dorm-lock-click.wav?url'
-import { dormBox, dormDialogue, dormLockSound, dormTutorial } from './content/dorm-room'
+import shortFilmAudio from '../visuals/dorm-room/laptop/court-metrage.mp3?url'
+import { afterDormViews } from './content/after-dorm'
+import { afterDormArt } from './game/after-dorm-art'
+import { dormBox, dormDialogue, dormLockSound, dormSignal, dormTutorial } from './content/dorm-room'
 import { topArtwork } from './content/wardrobe'
+import { dormHintTopics } from './game/dorm-hints'
 import { createDialogue } from './game/dialogue'
 import { listenForBreath } from './game/breath'
 import { createInventory } from './game/inventory'
@@ -57,6 +60,8 @@ async function startDormRoom() {
   room.className = 'room'
   const backdrop = new Image()
   backdrop.alt = ''
+  const cast = document.createElement('div')
+  cast.className = 'room-cast'
   const drawerOpening = new Image()
   drawerOpening.className = 'drawer-opening'
   drawerOpening.src = deskArt
@@ -80,8 +85,12 @@ async function startDormRoom() {
   back.type = 'button'
   back.className = 'room-back'
   back.textContent = 'Retour à la chambre'
+  const backArrow = document.createElement('span')
+  backArrow.className = 'room-back-arrow'
+  backArrow.setAttribute('aria-hidden', 'true')
+  back.append(backArrow)
   const box = document.createElement('div')
-  box.className = 'drawer-find'
+  box.className = 'drawer-find lockbox-closeup'
   const boxImage = new Image()
   boxImage.src = items.lockbox.image
   boxImage.alt = `${dormBox.label}. ${dormBox.symbolsLabel}.`
@@ -118,23 +127,35 @@ async function startDormRoom() {
   let pickupTimeout: number | undefined
   pickup.addEventListener('close', () => {
     clearTimeout(pickupTimeout)
-    const focusTarget = inventoryHint.hidden ? drawer : openInventory
+    const focusTarget = progress.view === 'ball' || progress.view === 'jacket' ? back
+      : inventoryHint.hidden ? drawer : openInventory
     focusTarget.focus()
   })
-  async function collectItem(id: 'joint' | 'flashlight', view: DormProgress['view']) {
+  async function collectItem(id: ItemId, view: DormProgress['view']) {
     if (progress.inventory.includes(id)) return
     if (!await commit({ ...progress, view, inventory: [...progress.inventory, id] })) return
+    if (id === 'lockbox') {
+      back.focus()
+      return
+    }
     const item = items[id]
     const announcement = `${item.name} ${id === 'flashlight' ? 'ajoutée' : 'ajouté'} à l’inventaire`
+    pickupArt.classList.toggle('item-pickup-art--contain', id === 'joint' || id === 'lighter')
     pickupArt.src = item.image
     pickupArt.alt = item.name
     pickup.setAttribute('aria-label', announcement)
-    pickupLabel.textContent = announcement + '.'
+    pickupLabel.textContent = 'Objet ajouté à l’inventaire'
     pickup.showModal()
-    pickupTimeout = window.setTimeout(() => { if (pickup.open) pickup.close() }, 1800)
+    pickupTimeout = window.setTimeout(() => { if (pickup.open) pickup.close() }, 2200)
   }
   const takeFlashlight = hotspot('drawer-item flashlight-hotspot', 'Ramasser la lampe torche', () => {
     void collectItem('flashlight', 'deskClosed')
+  })
+  const jacket = hotspot('frame-hotspot jacket-hotspot', 'Examiner la veste sur la chaise', async () => {
+    if (await commit({ ...progress, view: 'jacket' })) back.focus()
+  })
+  const jacketPocket = hotspot('frame-hotspot jacket-pocket', 'Fouiller la poche de la veste', () => {
+    void collectItem('lighter', 'jacket')
   })
   const deskFrames = hotspot('frame-hotspot desk-frames', 'Examiner les cadres près du bureau', () => {
     void commit({ ...progress, view: 'deskFrames' })
@@ -162,7 +183,7 @@ async function startDormRoom() {
     dialog.showModal()
   }
 
-  const flipPhoto = hotspot('drawer-item heart-frame-hotspot', 'Retourner la photo de Violaine', () => {
+  const flipPhoto = hotspot('drawer-item heart-frame-hotspot', 'Retourner la photo', () => {
     confirmAction('Retourner cette photo ?', () => {
       confirmAction('Mes colocataires vont râler si je déplace le cadre. Je le retourne quand même ?', () => {
         void commit({ ...progress, view: 'heart', heartSeen: true })
@@ -171,7 +192,7 @@ async function startDormRoom() {
   })
   const mattress = hotspot('frame-hotspot mattress-hotspot', 'Examiner le matelas sous le lit', () => {
     confirmAction('Mes colocataires vont râler si je déplace le matelas. Je le bouge quand même ?', () => {
-      void commit({ ...progress, view: 'ball', inventory: [...progress.inventory, 'ball'] })
+      void collectItem('ball', 'ball')
     })
   })
   const radiator = hotspot('frame-hotspot radiator-hotspot', 'Examiner le radiateur', () => {
@@ -220,14 +241,27 @@ async function startDormRoom() {
   const laptopButtons = laptopScreens.map(([view, label]) => {
     const control = document.createElement('button')
     control.type = 'button'
-    control.textContent = label
+    control.className = view
+    control.setAttribute('aria-label', label)
     control.addEventListener('click', () => { void commit({ ...progress, view }) })
     laptopPanel.append(control)
     return { control, view }
   })
-  const laptopMessage = document.createElement('p')
-  laptopMessage.className = 'laptop-message'
-  laptopMessage.textContent = '« Tu sais ce que j’aime dans ton travail ? Il rend super bien avec mon nom dessus. Je t’enverrai une photo quand ils m’applaudiront. Dommage que tu puisses pas venir voir ça. »'
+  const shortFilm = new Audio(shortFilmAudio)
+  shortFilm.preload = 'none'
+  let recordingThought = ''
+  const playShortFilm = hotspot('laptop-recording', 'Court-métrage', async () => {
+    shortFilm.currentTime = 0
+    try {
+      await shortFilm.play()
+      recordingThought = 'Je suis chaud'
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return
+      recordingThought = 'Je n’arrive pas à lire cet enregistrement.'
+    }
+    if (progress.view === 'laptopDocs') render()
+  })
+  laptopPanel.append(playShortFilm)
   const radiatorImage = new Image()
   radiatorImage.className = 'radiator-cutout'
   radiatorImage.src = radiatorCutout
@@ -244,14 +278,13 @@ async function startDormRoom() {
   let stopListening: (() => void) | undefined
   let microphoneRequest = 0
   let listening = false
-  let knockTimer: number | undefined
   let knocks = 0
   const inflate = () => {
     if (progress.view === 'ball') void commit({ ...progress, ballInflated: true })
   }
   const manualInflate = button('Gonfler à la main', inflate)
   manualInflate.hidden = true
-  const breathe = button('Activer le micro', async () => {
+  const breathe = button('Essayer de le regonfler', async () => {
     if (listening) return
     const request = ++microphoneRequest
     listening = true
@@ -265,7 +298,7 @@ async function startDormRoom() {
       manualInflate.hidden = false
     }
     try {
-      puzzleNotice.textContent = 'Micro activé…'
+      puzzleNotice.textContent = ''
       const stop = await listenForBreath(() => {
         if (request !== microphoneRequest) return
         listening = false
@@ -283,25 +316,26 @@ async function startDormRoom() {
   code.maxLength = 3
   code.setAttribute('aria-label', 'Combinaison de la boîte')
   const unlock = button('Essayer le code', async () => {
-    if (code.value.trim() === '674') await commit({ ...progress, boxUnlocked: true })
-    else puzzleNotice.textContent = 'La boîte reste fermée, c’est le mauvais code.'
+    if (code.value.trim() !== '674') {
+      puzzleNotice.textContent = 'La boîte reste fermée, c’est le mauvais code.'
+      return
+    }
+    if (await commit({ ...progress, boxUnlocked: true })) code.value = ''
   })
-  const knock = hotspot('drawer-item radiator-knock', 'Taper sur le radiateur', () => {
-    if (progress.view !== 'radiator') return
+  const knock = hotspot('drawer-item radiator-knock', 'Taper sur le radiateur', async () => {
+    if (saving || progress.view !== 'radiator') return
     if (!progress.boxUnlocked) {
       puzzleNotice.textContent = 'Il me faut le code d’urgence avant d’appeler Elie.'
       return
     }
     knocks++
     puzzleNotice.textContent = '• '.repeat(knocks)
-    clearTimeout(knockTimer)
-    knockTimer = window.setTimeout(async () => {
-      const sent = knocks
-      knocks = 0
-      if (progress.view !== 'radiator') return
-      if (sent === 4) await commit({ ...progress, view: 'hallway' })
-      else puzzleNotice.textContent = 'Aucune réponse. Essaie de nouveau.'
-    }, 1050)
+    if (knocks === dormSignal.knocksRequired) {
+      if (!await commit({ ...progress, view: 'corridor' })) {
+        knocks = 0
+        puzzleNotice.textContent = 'Essaie de nouveau.'
+      }
+    }
   })
   controls.append(code, unlock, breathe, manualInflate, puzzleNotice)
 
@@ -352,53 +386,104 @@ async function startDormRoom() {
         ? { top: 't-shirt', bottom: 'jeans', shoes: 'trainers' }
         : progress.outfit,
     })
+  }, async () => {
+    const sceneIndex = afterDormViews.findIndex(view => view === progress.view)
+    const view = afterDormViews[sceneIndex + 1]
+    if (!view) return false
+    return commit({ ...progress, step: 'foundBox', view })
+  }, async () => {
+    const previous = dev.previousDormPreview(progress)
+    return previous ? commit({ ...progress, ...previous }) : false
   }) : undefined
   if (devPanel) scene.append(devPanel.panel)
 
+  let searchTutorialDeadline: number | undefined
+  let showBoxReminder = false
+  room.addEventListener('click', () => {
+    if (!showBoxReminder) return
+    showBoxReminder = false
+    conversation.replaceChildren()
+  }, true)
+
   function render() {
     const { step, view, outfit, boxLine } = progress
-    devPanel?.showStep(step)
+    const afterDormView = afterDormViews.find(sceneView => sceneView === view)
+    const location = afterDormView ? afterDormArt[afterDormView] : undefined
+    devPanel?.showStep(step, view !== 'recordingStudio', Boolean(dev?.previousDormPreview(progress)))
+    room.classList.toggle('room--after-dorm', Boolean(location))
+    cast.hidden = !location
+    if (renderedView !== view) {
+      cast.replaceChildren()
+      if (location) {
+        cast.style.setProperty('--backdrop-ratio', String(location.aspectRatio))
+        for (const character of location.characters) {
+          const figure = document.createElement('div')
+          figure.className = 'room-character'
+          figure.classList.toggle('room-character--behind-console', 'behindConsole' in character)
+          figure.style.left = `${character.x}%`
+          figure.style.top = `${character.feet}%`
+          figure.style.height = `${character.height}%`
+          const image = new Image()
+          image.src = character.image
+          image.alt = character.name
+          figure.append(image)
+          cast.append(figure)
+        }
+      }
+    }
     inventoryHint.hidden = !progress.inventory.length || progress.inventoryTutorialSeen === true
     if (inventoryHint.hidden) openInventory.removeAttribute('aria-describedby')
     else openInventory.setAttribute('aria-describedby', inventoryHint.id)
     const inRoom = view === 'room'
     room.classList.toggle('room--base', inRoom)
+    const inDeskCloseup = view === 'deskClosed' || view === 'desk' || view === 'middleDrawer' || view === 'bottomDrawer'
+    room.classList.toggle('room--desk-closeup', inDeskCloseup)
     room.classList.toggle('room--desk-closed', view === 'deskClosed')
     if (!inRoom) searchPrompt.textContent = ''
+    room.classList.toggle('room--jacket', view === 'jacket')
     const collected = progress.inventory.includes('lockbox')
     const investigating = step === 'searching' || step === 'foundBox'
-    hint.hidden = !investigating
+    hint.hidden = !investigating || Boolean(location)
     const found = progress.differencesFound ?? []
     const playingDifferences = view === 'sevenDifferences'
     const solvedDifferences = found.length >= requiredDifferences
     const backgrounds = {
       boardGame: boardGameArt, sevenDifferences: roomArt,
-      room: roomArt, deskClosed: deskArt, desk: collected ? emptyDrawerArt : openDrawerArt, box: emptyDrawerArt, boxCode: roomArt,
+      room: roomArt, jacket: deskArt, deskClosed: deskArt, desk: collected ? emptyDrawerArt : openDrawerArt, box: emptyDrawerArt, boxCode: roomArt,
       middleDrawer: middleArt, notebook: middleArt, bottomDrawer: bottomArt,
       deskFrames: deskFramesArt, bedFrames: bedFramesArt, heart: deskFramesArt,
-      ball: roomArt, radiator: radiatorArt, hallway: hallArt,
+      ball: roomArt, radiator: radiatorArt,
       rug: rugArt, laptopHome: laptopHomeArt, laptopMail: laptopMailArt, laptopDocs: laptopDocsArt,
     }
-    const background = backgrounds[view]
+    const background = location?.backdrop ?? backgrounds[view as keyof typeof backgrounds]
+    backdrop.alt = location?.name ?? ''
     const laptopOpen = laptopScreens.some(([screen]) => screen === view)
     const sendingSignal = view === 'radiator' && progress.boxUnlocked === true
     room.classList.toggle('room--laptop', laptopOpen)
     room.classList.toggle('room--radiator-signal', sendingSignal)
     room.classList.toggle('room--board-game', view === 'boardGame')
     room.classList.toggle('room--differences', playingDifferences)
-    boardGame.hidden = !inRoom || !investigating
+    const deskObjectsVisible = inRoom || inDeskCloseup
+    boardGame.hidden = laptop.hidden = (!deskObjectsVisible && view !== 'jacket') || !investigating
+    jacket.hidden = !deskObjectsVisible || !investigating
+    jacketPocket.hidden = view !== 'jacket' || progress.inventory.includes('lighter')
     playDifferences.hidden = view !== 'boardGame'
     playDifferences.textContent = solvedDifferences ? 'Voir les 7 différences'
       : found.length ? 'Reprendre les 7 différences' : 'Jouer aux 7 différences'
     differences.panel.hidden = !playingDifferences
     if (playingDifferences) differences.show(found)
-    examineRug.hidden = laptop.hidden = !inRoom || !investigating
+    examineRug.hidden = !inRoom || !investigating
     collectJoint.hidden = view !== 'rug' || progress.inventory.includes('joint')
     laptopPanel.hidden = !laptopOpen
-    laptopMessage.hidden = view !== 'laptopMail'
+    playShortFilm.hidden = view !== 'laptopDocs'
+    if (view !== 'laptopDocs' && renderedView === 'laptopDocs') {
+      shortFilm.pause()
+      recordingThought = ''
+    }
     radiatorImage.hidden = !sendingSignal
     for (const { control, view: screen } of laptopButtons) {
-      control.setAttribute('aria-pressed', String(screen === view))
+      control.hidden = screen === view
+      control.classList.toggle('desktop-folder', screen === 'laptopDocs' && view === 'laptopHome')
     }
     if (renderedView !== view) {
       microphoneRequest++
@@ -406,7 +491,6 @@ async function startDormRoom() {
       stopListening = undefined
       listening = false
       breathe.disabled = false
-      clearTimeout(knockTimer)
       knocks = 0
     }
     puzzleNotice.textContent = ''
@@ -414,16 +498,16 @@ async function startDormRoom() {
     const canEnterCode = view === 'boxCode' && !progress.boxUnlocked
     code.hidden = unlock.hidden = !canEnterCode
     breathe.hidden = view !== 'ball' || progress.ballInflated === true
-    controls.hidden = !canEnterCode && view !== 'ball' && view !== 'radiator'
+    controls.hidden = !canEnterCode && breathe.hidden && view !== 'radiator'
     flipPhoto.hidden = view !== 'deskFrames'
     radiator.hidden = !inRoom || !investigating
     mattress.hidden = radiator.hidden || progress.inventory.includes('ball')
     knock.hidden = view !== 'radiator'
-    inventoryControl.hidden = view === 'hallway'
+    inventoryControl.hidden = Boolean(location)
     clueView.hidden = view !== 'heart' && view !== 'ball'
     if (view === 'heart') {
       clueArt.src = heartArt
-      clueArt.alt = 'Dos du cadre de Violaine : le chiffre 4.'
+      clueArt.alt = 'Dos du cadre : le chiffre 4.'
     } else if (view === 'ball') {
       clueArt.src = progress.ballInflated ? inflatedBallArt : ballArt
       clueArt.alt = progress.ballInflated ? 'Ballon gonflé portant le chiffre 7.' : 'Ballon dégonflé.'
@@ -435,21 +519,17 @@ async function startDormRoom() {
     inspectNotebook.hidden = view !== 'middleDrawer'
     takeFlashlight.hidden = view !== 'bottomDrawer' || progress.inventory.includes('flashlight')
     notebookView.hidden = view !== 'notebook'
-    deskFrames.hidden = !inRoom || !investigating
+    deskFrames.hidden = !deskObjectsVisible || !investigating
     bedFrames.hidden = !inRoom || !investigating
-    inventoryHint.textContent = progress.inventory[0] === 'ball'
-      ? 'Ballon ajouté ! Touche la sacoche pour le retrouver.'
-      : progress.inventory[0] === 'flashlight'
-      ? 'Lampe ajoutée ! Touche la sacoche pour la retrouver dans ton inventaire.'
-      : progress.inventory[0] === 'joint' ? 'Joint ajouté ! Touche la sacoche pour le retrouver dans ton inventaire.'
-      : 'Boîte ajoutée ! Touche la sacoche pour la retrouver dans ton inventaire.'
     if (backdrop.getAttribute('src') !== background) backdrop.src = background
     drawerOpening.hidden = renderedView !== 'room' || !['desk', 'middleDrawer', 'bottomDrawer'].includes(view)
+    if (inRoom && renderedView === 'box' && !progress.boxUnlocked) showBoxReminder = true
     renderedView = view
     wardrobe.hidden = !inRoom
     arrow.hidden = step !== 'dressing'
-    drawer.hidden = (!inRoom && view !== 'deskClosed') || !investigating
-    back.hidden = inRoom || view === 'hallway'
+    drawer.hidden = (!inRoom && view !== 'jacket' && view !== 'deskClosed') || !investigating
+    back.hidden = inRoom || Boolean(location)
+    backArrow.hidden = view !== 'box'
     box.hidden = view !== 'box' && view !== 'boxCode'
     inspectBox.hidden = view !== 'desk' || collected
     soundEffect.hidden = step !== 'heardClick'
@@ -459,39 +539,44 @@ async function startDormRoom() {
     const top = topArtwork(outfit)
     const portrait = top ? { base: arielArt, clothing: top } : undefined
     const inspectionLines = {
-      boxCode: progress.boxUnlocked ? 'REGIS… Pour notre signal d’urgence, il faut quatre coups.' : 'Une intégrale, un cercle et un cœur. Trois symboles, trois chiffres.',
+      boxCode: progress.boxUnlocked ? dormSignal.boxLine : 'Une intégrale, un cercle et un cœur. Trois symboles, trois chiffres.',
       middleDrawer: 'Mon carnet de maths ! Il y a une intégrale à la dernière page.',
       notebook: 'Mes vieilles notes de maths.',
-      deskFrames: 'C’est la photo de Violaine. Pourquoi est-ce que je pense à ce cœur ?',
-      heart: 'Un 4 derrière la photo de Violaine. C’est le chiffre du cœur !',
-      ball: progress.ballInflated ? 'Un 7 sur le ballon ! Ce doit être le chiffre du cercle.' : 'Il est dégonflé. Je ne vois pas bien ce qui est écrit dessus.',
-      radiator: progress.boxUnlocked ? 'Quatre coups sur le radiateur. Elie devrait reconnaître le signal.' : 'C’est par ce tuyau que le son passait jusque chez Elie.',
+      deskFrames: 'J’adore ces photos',
+      heart: 'Un 4 derrière la photo !',
+      ball: progress.ballInflated ? '' : 'Comment puis-je le regonfler… ?',
+      radiator: progress.boxUnlocked ? dormSignal.radiatorLine : 'C’est par ce tuyau que le son passait jusque chez Elie.',
       rug: 'Tiens, j’avais oublié ce joint sous le tapis.',
-      laptopHome: 'Mon travail est encore ouvert. Tiens, j’ai reçu un message.',
-      laptopMail: 'Quelqu’un veut faire passer mon travail pour le sien…',
-      laptopDocs: 'Mon dossier Documents. J’y avais gardé un enregistrement.',
-      hallway: 'Elie a reconnu le signal et m’a ouvert. Enfin dehors !',
+      laptopHome: '',
+      laptopMail: 'C’est qui ce malade ? De quoi il parle ?',
+      laptopDocs: recordingThought,
       boardGame: 'Tiens, mon jeu de société. Il y a un jeu des 7 différences à l’intérieur.',
       sevenDifferences: "Bon c'est vraiment pas le moment de faire ca",
-      bedFrames: 'Les photos au-dessus de mon lit.',
+      bedFrames: 'J’adore ces photos',
     }
-    const line = view in inspectionLines ? inspectionLines[view as keyof typeof inspectionLines]
-      : view === 'box' ? progress.boxUnlocked ? 'REGIS… Pour notre signal d’urgence, il faut quatre coups.' : dormBox.dialogue[boxLine]
+    const line = location ? '' : view in inspectionLines ? inspectionLines[view as keyof typeof inspectionLines]
+      : view === 'box' ? progress.boxUnlocked ? dormSignal.boxLine : dormBox.dialogue[boxLine]
       : step === 'foundBox' && collected ? dormBox.roomReminder : beat.line
     const nextBoxLine = view === 'box' && !progress.boxUnlocked && boxLine + 1 < dormBox.dialogue.length
-    const returnsToRoom = !inRoom && view !== 'hallway' && !nextBoxLine
-    const update = nextBoxLine ? { boxLine: boxLine + 1 } : next ? { step: next } : undefined
-    const advance = returnsToRoom ? () => { void returnToRoom(view === 'box') }
-      : update ? async () => {
-        if (!await commit({ ...progress, ...update })) return
-        const focusTarget = conversation.querySelector('button') ?? conversation
-        focusTarget.focus()
-      } : undefined
-    const dialogue = createDialogue('Ariel', line, portrait, advance, returnsToRoom ? 'Retour à la chambre.' : undefined)
+    const update = nextBoxLine ? { boxLine: boxLine + 1 } : inRoom && next ? { step: next } : undefined
+    const advance = update ? async () => {
+      if (!await commit({ ...progress, ...update })) return
+      const focusTarget = conversation.querySelector('button') ?? conversation
+      focusTarget.focus()
+    } : undefined
+    const dialogue = createDialogue('Ariel', line, portrait, advance)
+    if (inRoom && step === 'searching' && searchTutorialDeadline === undefined) {
+      const duration = 3500
+      searchTutorialDeadline = performance.now() + duration
+      window.setTimeout(() => {
+        if (tutorial.textContent === dormTutorial.search) tutorial.remove()
+      }, duration)
+    }
     const cue = !inRoom ? undefined : step === 'heardClick' ? dormTutorial.dialogue
-      : step === 'searching' ? dormTutorial.search
+      : step === 'searching' && performance.now() < (searchTutorialDeadline ?? 0) ? dormTutorial.search
       : 'narration' in beat ? beat.narration : undefined
-    if (view === 'bottomDrawer' || view === 'deskClosed' || (playingDifferences && !solvedDifferences)) {
+    if ((step === 'foundBox' && collected && (inRoom || view === 'desk') && !showBoxReminder)
+        || !line || view === 'jacket' || view === 'bottomDrawer' || view === 'deskClosed' || (playingDifferences && !solvedDifferences)) {
       conversation.replaceChildren()
     } else if (cue) {
       tutorial.textContent = cue
@@ -531,40 +616,62 @@ async function startDormRoom() {
   const inventoryHint = document.createElement('p')
   inventoryHint.id = 'inventory-hint'
   inventoryHint.className = 'inventory-hint'
-  inventoryHint.textContent = 'Boîte ajoutée ! Touche la sacoche pour la retrouver dans ton inventaire.'
+  inventoryHint.textContent = 'Touche la sacoche pour ouvrir ton inventaire.'
   const hintDialog = document.createElement('dialog')
   hintDialog.className = 'drawer-picker'
   hintDialog.setAttribute('aria-label', 'Indice')
   const hintText = document.createElement('p')
-  const explainCode = button('Expliquer le code', () => {
-    hintText.textContent = 'Une primitive de 2x + 1 est x² + x. Entre 0 et 2, cela donne 6. Le ballon porte un 7 et la photo un 4. Essaie 674.'
-    explainCode.hidden = true
+  hintText.tabIndex = -1
+  const hintOptions = document.createElement('div')
+  hintOptions.className = 'room-hint-options'
+  const hintActions = document.createElement('div')
+  hintActions.className = 'room-hint-options'
+  let clues: string[] = []
+  let clueIndex = 0
+  const more = button('Un indice plus précis', () => {
+    clueIndex++
+    showClue()
   })
-  hintDialog.append(hintText, explainCode, button('Fermer', () => hintDialog.close()))
+  const chooseTopic = button('Changer de piste', showHintTopics)
+  hintActions.append(more, chooseTopic, button('Fermer', () => hintDialog.close()))
+  hintDialog.append(hintText, hintOptions, hintActions)
   scene.append(hintDialog)
-  const hint = button('Indice', () => {
-    hintText.textContent = currentHint()
-    explainCode.hidden = progress.view !== 'boxCode' || !!progress.boxUnlocked || !progress.notebookSeen || !progress.ballInflated || !progress.heartSeen
-    hintDialog.showModal()
-  })
-  function currentHint() {
-    if (progress.view === 'sevenDifferences') {
-      const found = progress.differencesFound ?? []
-      const next = differenceLocations.findIndex((_, index) => !found.includes(index))
-      if (found.length >= requiredDifferences || next < 0) return 'Tu as trouvé les sept différences. Retourne à la chambre.'
-      const [[x, y]] = differenceLocations[next]
-      return `Sur le dessin du haut, compare la zone ${x < 40 ? 'à gauche' : x > 65 ? 'à droite' : 'au centre'}, ${y < 25 ? 'vers le haut' : 'vers le bas'}.`
-    }
-    if (progress.view === 'ball' && !progress.ballInflated) return 'Active le micro, puis souffle dedans pour gonfler le ballon.'
-    if (progress.boxUnlocked) return 'Le mot dans la boîte parle du signal d’urgence. Tape quatre fois sur le radiateur.'
-    if (!progress.inventory.includes('lockbox')) return 'Fouille le tiroir du haut du bureau et examine la boîte.'
-    if (!progress.notebookSeen) return 'Le symbole de gauche ressemble à une intégrale. Regarde le carnet du tiroir du milieu.'
-    if (!progress.ballInflated) return progress.inventory.includes('ball')
-      ? 'Reprends le ballon dans ta sacoche pour examiner le deuxième symbole.'
-      : 'Pour le deuxième symbole, regarde sous le matelas du lit.'
-    if (!progress.heartSeen) return 'Le cœur te rappelle Violaine. Retourne sa photo près du bureau.'
-    return 'Ouvre la boîte dans la sacoche. Entre les chiffres du carnet, du ballon et de la photo, dans cet ordre.'
+
+  function showClue() {
+    hintText.textContent = clues[clueIndex]
+    more.hidden = clueIndex + 1 >= clues.length
+    hintText.focus()
   }
+
+  function showHintTopics() {
+    const topics = dormHintTopics(progress)
+    hintOptions.replaceChildren()
+    chooseTopic.hidden = true
+    more.hidden = true
+    function selectTopic(topic: typeof topics[number]) {
+      hintOptions.replaceChildren()
+      clues = topic.clues
+      clueIndex = 0
+      chooseTopic.hidden = topics.length < 2
+      showClue()
+    }
+    if (topics.length === 1) {
+      selectTopic(topics[0])
+    } else {
+      hintText.textContent = 'Sur quelle piste veux-tu un indice ?'
+      for (const topic of topics) {
+        hintOptions.append(button(topic.label, () => selectTopic(topic)))
+      }
+      hintText.focus()
+    }
+  }
+
+  const hint = button('Indice', () => {
+    hintDialog.showModal()
+    showHintTopics()
+  })
+  hint.setAttribute('aria-haspopup', 'dialog')
+  hintDialog.addEventListener('close', () => hint.focus())
   inventoryControl.append(openInventory, hint, inventoryHint)
   openInventory.addEventListener('click', async () => {
     if (saving || inventory.view.open) return
@@ -589,9 +696,7 @@ async function startDormRoom() {
     else if (!inspectBox.hidden) inspectBox.focus()
     else back.focus()
   })
-  inspectBox.addEventListener('click', async () => {
-    if (await commit({ ...progress, view: 'box', inventory: [...new Set([...progress.inventory, 'lockbox' as const])] })) back.focus()
-  })
+  inspectBox.addEventListener('click', () => { void collectItem('lockbox', 'box') })
   let promptTimeout: number | undefined
   function showRoomPrompt(message: string) {
     clearTimeout(promptTimeout)
@@ -599,17 +704,21 @@ async function startDormRoom() {
     promptTimeout = window.setTimeout(() => { searchPrompt.textContent = '' }, 2000)
   }
 
-  async function returnToRoom(showSearchPrompt = false) {
-    const leavingBoardGame = progress.view === 'boardGame' || progress.view === 'sevenDifferences'
+  async function returnToRoom() {
+    const { view, boxLine, boxUnlocked } = progress
+    const finishedBoxDialogue = view === 'box' && !boxUnlocked && boxLine + 1 === dormBox.dialogue.length
+    const returnFocus = view === 'boardGame' || view === 'sevenDifferences' ? boardGame
+      : view === 'jacket' ? jacket
+      : laptopScreens.some(([screen]) => screen === view) ? laptop : drawer
     if (!await commit({ ...progress, view: 'room' })) return
-    (leavingBoardGame ? boardGame : drawer).focus()
-    if (showSearchPrompt) {
+    returnFocus.focus()
+    if (finishedBoxDialogue) {
       showRoomPrompt('Cherche comment sortir de ta chambre.')
     }
   }
   back.addEventListener('click', () => { void returnToRoom() })
 
-  room.append(backdrop, drawerOpening, wardrobe, drawer, back, inventoryControl, inspectBox, box, clueView, controls, flipPhoto, mattress, radiator, radiatorImage, knock, examineRug, collectJoint, laptop, laptopPanel, laptopMessage, boardGame, playDifferences, differences.panel, notebookView, inspectNotebook, takeFlashlight, deskFrames, bedFrames, soundEffect, soundAnnouncement, conversation, searchPrompt)
+  room.append(backdrop, cast, drawerOpening, wardrobe, drawer, back, inventoryControl, inspectBox, box, clueView, controls, flipPhoto, mattress, radiator, radiatorImage, knock, examineRug, collectJoint, laptop, laptopPanel, boardGame, playDifferences, differences.panel, notebookView, inspectNotebook, takeFlashlight, jacket, jacketPocket, deskFrames, bedFrames, soundEffect, soundAnnouncement, conversation, searchPrompt)
   render()
   scene.prepend(room, wardrobeMenu.view, drawerPicker.view, inventory.view, pickup)
 }
