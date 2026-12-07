@@ -1,6 +1,6 @@
 import sheetArt from '../../generated-art/dorm-room/desk/game_7diff.webp'
 
-import { differences, differenceCount } from '../content/seven-differences'
+import { differences, requiredDifferences } from '../content/seven-differences'
 
 export function createSevenDifferences(onFind: (index: number) => void) {
   const panel = document.createElement('section')
@@ -32,9 +32,12 @@ export function createSevenDifferences(onFind: (index: number) => void) {
     panel,
     status,
     show(found: readonly number[]) {
-      status.textContent = `${found.length} / ${differenceCount} différences trouvées`
+      status.textContent = `${Math.min(found.length, requiredDifferences)} / ${requiredDifferences} différences trouvées`
       targets.forEach((pair, index) => {
-        for (const target of pair) target.setAttribute('aria-pressed', String(found.includes(index)))
+        for (const target of pair) {
+          target.setAttribute('aria-pressed', String(found.includes(index)))
+          target.disabled = found.length >= requiredDifferences
+        }
       })
     },
   }

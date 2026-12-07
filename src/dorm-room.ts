@@ -28,7 +28,7 @@ import { createDialogue } from './game/dialogue'
 import { listenForBreath } from './game/breath'
 import { createInventory } from './game/inventory'
 import { createDrawerPicker } from './game/drawer-picker'
-import { differenceCount } from './content/seven-differences'
+import { differences as differenceLocations, requiredDifferences } from './content/seven-differences'
 import { createSevenDifferences } from './game/seven-differences'
 import { createWardrobe } from './game/wardrobe'
 import { registerOfflineShell } from './pwa'
@@ -107,7 +107,7 @@ async function startDormRoom() {
     return button
   }
   const inspectNotebook = hotspot('drawer-item notebook-hotspot', 'Lire le carnet', () => {
-    void commit({ ...progress, view: 'notebook' })
+    void commit({ ...progress, view: 'notebook', notebookSeen: true })
   })
   const pickup = document.createElement('dialog')
   pickup.className = 'item-pickup'
@@ -165,13 +165,13 @@ async function startDormRoom() {
   const flipPhoto = hotspot('drawer-item heart-frame-hotspot', 'Retourner la photo de Violaine', () => {
     confirmAction('Retourner cette photo ?', () => {
       confirmAction('Mes colocataires vont râler si je déplace le cadre. Je le retourne quand même ?', () => {
-        void commit({ ...progress, view: 'heart' })
+        void commit({ ...progress, view: 'heart', heartSeen: true })
       })
     })
   })
   const mattress = hotspot('frame-hotspot mattress-hotspot', 'Examiner le matelas sous le lit', () => {
     confirmAction('Mes colocataires vont râler si je déplace le matelas. Je le bouge quand même ?', () => {
-      void commit({ ...progress, view: 'ball' })
+      void commit({ ...progress, view: 'ball', inventory: [...progress.inventory, 'ball'] })
     })
   })
   const radiator = hotspot('frame-hotspot radiator-hotspot', 'Examiner le radiateur', () => {
@@ -204,8 +204,8 @@ async function startDormRoom() {
   })
   const differences = createSevenDifferences(async index => {
     const found = progress.differencesFound ?? []
-    if (progress.view !== 'sevenDifferences' || found.includes(index)) return
-    if (await commit({ ...progress, differencesFound: [...found, index] }) && found.length + 1 === differenceCount) {
+    if (progress.view !== 'sevenDifferences' || found.length >= requiredDifferences || found.includes(index)) return
+    if (await commit({ ...progress, differencesFound: [...found, index] }) && found.length + 1 === requiredDifferences) {
       conversation.querySelector('button')?.focus()
     }
   })
@@ -242,6 +242,7 @@ async function startDormRoom() {
   const puzzleNotice = document.createElement('p')
   puzzleNotice.setAttribute('role', 'status')
   let stopListening: (() => void) | undefined
+  let microphoneRequest = 0
   let listening = false
   let knockTimer: number | undefined
   let knocks = 0
@@ -250,11 +251,13 @@ async function startDormRoom() {
   }
   const manualInflate = button('Gonfler à la main', inflate)
   manualInflate.hidden = true
-  const breathe = button('Souffler dans le micro', async () => {
+  const breathe = button('Activer le micro', async () => {
     if (listening) return
+    const request = ++microphoneRequest
     listening = true
     breathe.disabled = true
     const fallback = () => {
+      if (request !== microphoneRequest) return
       listening = false
       breathe.disabled = false
       if (progress.view !== 'ball') return
@@ -262,9 +265,14 @@ async function startDormRoom() {
       manualInflate.hidden = false
     }
     try {
-      puzzleNotice.textContent = 'Souffle près du micro…'
-      const stop = await listenForBreath(() => { listening = false; breathe.disabled = false; inflate() }, fallback)
-      if (progress.view === 'ball') stopListening = stop
+      puzzleNotice.textContent = 'Micro activé…'
+      const stop = await listenForBreath(() => {
+        if (request !== microphoneRequest) return
+        listening = false
+        breathe.disabled = false
+        inflate()
+      }, fallback)
+      if (request === microphoneRequest) stopListening = stop
       else stop()
     } catch {
       fallback()
@@ -359,9 +367,10 @@ async function startDormRoom() {
     if (!inRoom) searchPrompt.textContent = ''
     const collected = progress.inventory.includes('lockbox')
     const investigating = step === 'searching' || step === 'foundBox'
+    hint.hidden = !investigating
     const found = progress.differencesFound ?? []
     const playingDifferences = view === 'sevenDifferences'
-    const solvedDifferences = found.length === differenceCount
+    const solvedDifferences = found.length >= requiredDifferences
     const backgrounds = {
       boardGame: boardGameArt, sevenDifferences: roomArt,
       room: roomArt, deskClosed: deskArt, desk: collected ? emptyDrawerArt : openDrawerArt, box: emptyDrawerArt, boxCode: roomArt,
@@ -392,6 +401,7 @@ async function startDormRoom() {
       control.setAttribute('aria-pressed', String(screen === view))
     }
     if (renderedView !== view) {
+      microphoneRequest++
       stopListening?.()
       stopListening = undefined
       listening = false
@@ -406,7 +416,8 @@ async function startDormRoom() {
     breathe.hidden = view !== 'ball' || progress.ballInflated === true
     controls.hidden = !canEnterCode && view !== 'ball' && view !== 'radiator'
     flipPhoto.hidden = view !== 'deskFrames'
-    mattress.hidden = radiator.hidden = !inRoom || !investigating
+    radiator.hidden = !inRoom || !investigating
+    mattress.hidden = radiator.hidden || progress.inventory.includes('ball')
     knock.hidden = view !== 'radiator'
     inventoryControl.hidden = view === 'hallway'
     clueView.hidden = view !== 'heart' && view !== 'ball'
@@ -426,7 +437,9 @@ async function startDormRoom() {
     notebookView.hidden = view !== 'notebook'
     deskFrames.hidden = !inRoom || !investigating
     bedFrames.hidden = !inRoom || !investigating
-    inventoryHint.textContent = progress.inventory[0] === 'flashlight'
+    inventoryHint.textContent = progress.inventory[0] === 'ball'
+      ? 'Ballon ajouté ! Touche la sacoche pour le retrouver.'
+      : progress.inventory[0] === 'flashlight'
       ? 'Lampe ajoutée ! Touche la sacoche pour la retrouver dans ton inventaire.'
       : progress.inventory[0] === 'joint' ? 'Joint ajouté ! Touche la sacoche pour le retrouver dans ton inventaire.'
       : 'Boîte ajoutée ! Touche la sacoche pour la retrouver dans ton inventaire.'
@@ -503,7 +516,7 @@ async function startDormRoom() {
   wardrobeMenu.view.addEventListener('close', () => {
     (conversation.querySelector('button') ?? wardrobe).focus()
   })
-  const inventory = createInventory(() => commit({ ...progress, view: 'boxCode' }))
+  const inventory = createInventory(id => commit({ ...progress, view: id === 'ball' ? 'ball' : 'boxCode' }))
   const openInventory = document.createElement('button')
   openInventory.type = 'button'
   openInventory.setAttribute('aria-label', 'Inventaire')
@@ -519,11 +532,47 @@ async function startDormRoom() {
   inventoryHint.id = 'inventory-hint'
   inventoryHint.className = 'inventory-hint'
   inventoryHint.textContent = 'Boîte ajoutée ! Touche la sacoche pour la retrouver dans ton inventaire.'
-  inventoryControl.append(openInventory, inventoryHint)
+  const hintDialog = document.createElement('dialog')
+  hintDialog.className = 'drawer-picker'
+  hintDialog.setAttribute('aria-label', 'Indice')
+  const hintText = document.createElement('p')
+  const explainCode = button('Expliquer le code', () => {
+    hintText.textContent = 'Une primitive de 2x + 1 est x² + x. Entre 0 et 2, cela donne 6. Le ballon porte un 7 et la photo un 4. Essaie 674.'
+    explainCode.hidden = true
+  })
+  hintDialog.append(hintText, explainCode, button('Fermer', () => hintDialog.close()))
+  scene.append(hintDialog)
+  const hint = button('Indice', () => {
+    hintText.textContent = currentHint()
+    explainCode.hidden = progress.view !== 'boxCode' || !!progress.boxUnlocked || !progress.notebookSeen || !progress.ballInflated || !progress.heartSeen
+    hintDialog.showModal()
+  })
+  function currentHint() {
+    if (progress.view === 'sevenDifferences') {
+      const found = progress.differencesFound ?? []
+      const next = differenceLocations.findIndex((_, index) => !found.includes(index))
+      if (found.length >= requiredDifferences || next < 0) return 'Tu as trouvé les sept différences. Retourne à la chambre.'
+      const [[x, y]] = differenceLocations[next]
+      return `Sur le dessin du haut, compare la zone ${x < 40 ? 'à gauche' : x > 65 ? 'à droite' : 'au centre'}, ${y < 25 ? 'vers le haut' : 'vers le bas'}.`
+    }
+    if (progress.view === 'ball' && !progress.ballInflated) return 'Active le micro, puis souffle dedans pour gonfler le ballon.'
+    if (progress.boxUnlocked) return 'Le mot dans la boîte parle du signal d’urgence. Tape quatre fois sur le radiateur.'
+    if (!progress.inventory.includes('lockbox')) return 'Fouille le tiroir du haut du bureau et examine la boîte.'
+    if (!progress.notebookSeen) return 'Le symbole de gauche ressemble à une intégrale. Regarde le carnet du tiroir du milieu.'
+    if (!progress.ballInflated) return progress.inventory.includes('ball')
+      ? 'Reprends le ballon dans ta sacoche pour examiner le deuxième symbole.'
+      : 'Pour le deuxième symbole, regarde sous le matelas du lit.'
+    if (!progress.heartSeen) return 'Le cœur te rappelle Violaine. Retourne sa photo près du bureau.'
+    return 'Ouvre la boîte dans la sacoche. Entre les chiffres du carnet, du ballon et de la photo, dans cet ordre.'
+  }
+  inventoryControl.append(openInventory, hint, inventoryHint)
   openInventory.addEventListener('click', async () => {
     if (saving || inventory.view.open) return
     if (!inventoryHint.hidden && !await commit({ ...progress, inventoryTutorialSeen: true })) return
-    inventory.open(progress.inventory)
+    inventory.open(progress.inventory, {
+      ball: progress.ballInflated ? inflatedBallArt : undefined,
+      lockbox: progress.boxUnlocked ? openBoxArt : undefined,
+    })
   })
   inventory.view.addEventListener('close', () => {
     if (progress.view === 'boxCode') (code.hidden ? back : code).focus()

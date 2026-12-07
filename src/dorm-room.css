@@ -406,9 +406,24 @@ body {
 .drawer-picker p { margin: 8px 0; }
 
 .room-inventory-control {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 1;
   position: absolute;
   top: 2%;
   left: 4%;
+}
+
+.room-inventory-control[hidden] { display: none; }
+
+.room-inventory-control > button {
+  min-height: 44px;
+  border: 1px solid #766453;
+  border-radius: 4px;
+  background: #201b18;
+  color: #fff3c8;
+  cursor: pointer;
 }
 
 .room-inventory {
@@ -759,4 +774,8 @@ body {
   border-color: #097e35;
   background: #6cff8b45;
   box-shadow: 0 0 0 1px white;
+}
+
+.room--differences .room-back:not([hidden]) ~ .room-inventory-control {
+  inset: 2% 4% auto auto;
 }
