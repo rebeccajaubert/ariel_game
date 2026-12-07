@@ -8,8 +8,14 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['iPhone 15'] } },
   ],
   use: { baseURL: 'http://127.0.0.1:4173' },
-  webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort --bypass-lock',
-    url: 'http://127.0.0.1:4173/ariel_game/',
-  },
+  webServer: [
+    {
+      command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort --bypass-lock',
+      url: 'http://127.0.0.1:4173/ariel_game/',
+    },
+    {
+      command: 'npm run build:dev && npm run preview -- --outDir dist-dev --host 127.0.0.1 --port 4174 --strictPort --bypass-lock',
+      url: 'http://127.0.0.1:4174/ariel_game/',
+    },
+  ],
 })

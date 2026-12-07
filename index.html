@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,9 +9,11 @@
     <title>Docteur X</title>
   </head>
   <body>
-    <main id="dorm-room" aria-label="Dorm Room"></main>
+    <main id="dorm-room" aria-label="Chambre"></main>
     <p id="offline-status" class="visually-hidden" role="status" hidden></p>
-    <a class="fixture-link" href="%BASE_URL%fixtures.html">Fixture saves</a>
+    <nav class="room-tools" aria-label="Outils">
+      <a href="%BASE_URL%fixtures.html">Sauvegardes de test</a>
+    </nav>
     <script type="module" src="/src/dorm-room.ts"></script>
   </body>
 </html>

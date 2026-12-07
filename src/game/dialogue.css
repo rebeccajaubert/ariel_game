@@ -7,7 +7,7 @@
   animation: dialogue-enter 240ms ease-out both;
 }
 
-.dialogue img {
+.dialogue-art {
   position: absolute;
   top: -55%;
   width: 100%;
@@ -20,7 +20,58 @@
   align-content: center;
   margin: 0;
   color: #28211b;
-  font: 600 clamp(14px, 4.4cqw, 23px)/1.2 system-ui, sans-serif;
+  font: 600 clamp(12px, 4.1cqw, 23px)/1.15 system-ui, sans-serif;
+}
+
+.dialogue-portrait {
+  position: absolute;
+  box-sizing: border-box;
+  top: 1%;
+  left: 2.15%;
+  width: 25.5%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: max(1px, .45cqw) solid #5f4b3d;
+  border-radius: 50%;
+  background: #f6f0e6;
+}
+
+.dialogue-portrait img {
+  position: absolute;
+  width: 170%;
+  left: -35%;
+  top: -16%;
+}
+
+.dialogue-next {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dialogue-next::after {
+  content: '';
+  position: absolute;
+  right: 4.5%;
+  bottom: 19%;
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+  border-top-color: #84542f;
+  border-bottom: 0;
+}
+
+.dialogue:has(.dialogue-next) p {
+  right: 9%;
+}
+
+.dialogue-next:focus-visible {
+  outline: 2px solid #84542f;
+  outline-offset: -3px;
+  border-radius: 10px;
 }
 
 @keyframes dialogue-enter {
