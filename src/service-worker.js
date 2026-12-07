@@ -46,6 +46,30 @@ self.addEventListener('fetch', event => {
         throw error
       }
     }
-    return await cache.match(target) ?? fetch(request)
+    const saved = await cache.match(target)
+    const range = request.headers.get('Range')
+    if (!saved || (range && !url.pathname.endsWith('.mp3'))) return fetch(request)
+    if (range) return audioRange(saved, range)
+    return saved
   })())
 })
+
+// Safari requests byte ranges even when the whole recording is already cached.
+async function audioRange(response, range) {
+  const audio = await response.blob()
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range)
+  const start = match?.[1] ? Number(match[1]) : Math.max(0, audio.size - Number(match?.[2]))
+  const end = match?.[1] && match[2] ? Math.min(Number(match[2]), audio.size - 1) : audio.size - 1
+  if (!match || !Number.isFinite(start) || start > end) {
+    return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${audio.size}` } })
+  }
+  return new Response(audio.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': audio.type || 'audio/mpeg',
+      'Content-Length': String(end - start + 1),
+      'Content-Range': `bytes ${start}-${end}/${audio.size}`,
+      'Accept-Ranges': 'bytes',
+    },
+  })
+}

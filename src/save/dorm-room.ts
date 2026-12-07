@@ -1,3 +1,4 @@
+import { afterDormViews } from '../content/after-dorm'
 import { isItemId, type ItemId } from '../content/items'
 import { dormBox, dormDialogue, type DormStep } from '../content/dorm-room'
 import { readOutfit, type Outfit } from '../content/wardrobe'
@@ -5,7 +6,7 @@ import { differences } from '../content/seven-differences'
 import { asRecord } from './snapshot'
 import { openSaveStore } from './store'
 
-const views = ['room', 'deskClosed', 'desk', 'box', 'boxCode', 'middleDrawer', 'bottomDrawer', 'notebook', 'deskFrames', 'bedFrames', 'heart', 'ball', 'radiator', 'rug', 'laptopHome', 'laptopMail', 'laptopDocs', 'boardGame', 'sevenDifferences', 'hallway'] as const
+const views = ['room', 'deskClosed', 'desk', 'box', 'boxCode', 'middleDrawer', 'bottomDrawer', 'notebook', 'deskFrames', 'bedFrames', 'heart', 'ball', 'radiator', 'rug', 'laptopHome', 'laptopMail', 'laptopDocs', 'jacket', 'boardGame', 'sevenDifferences', ...afterDormViews] as const
 type DormView = typeof views[number]
 
 export interface DormProgress {
@@ -40,8 +41,11 @@ function readProgress(value: unknown): DormProgress {
       || (record.view !== 'room' && record.step !== 'foundBox' && !(record.step === 'searching' && record.view !== 'desk' && record.view !== 'box' && record.view !== 'boxCode'))) {
     throw new Error('Sauvegarde de la chambre invalide.')
   }
-  const inventory = record.inventory ?? (record.view === 'box' || boxLine > 0 ? ['lockbox'] : [])
-  if (!Array.isArray(inventory) || !inventory.every(isItemId)) throw new Error('Inventaire invalide.')
+  const savedInventory = record.inventory ?? []
+  if (!Array.isArray(savedInventory) || !savedInventory.every(isItemId)) throw new Error('Inventaire invalide.')
+  const inventory = [...savedInventory]
+  const foundBox = record.view === 'box' || record.view === 'boxCode' || boxLine > 0 || record.boxUnlocked === true
+  if (foundBox && !inventory.includes('lockbox')) inventory.push('lockbox')
   if ((record.notebookSeen !== undefined && typeof record.notebookSeen !== 'boolean')
       || (record.heartSeen !== undefined && typeof record.heartSeen !== 'boolean')) throw new Error('Indices invalides.')
   if ((record.view === 'ball' || record.ballInflated) && !inventory.includes('ball')) inventory.push('ball')

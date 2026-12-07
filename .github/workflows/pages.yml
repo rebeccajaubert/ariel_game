@@ -19,6 +19,8 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      index_sha256: ${{ steps.fingerprint.outputs.index_sha256 }}
     permissions:
       actions: read
       contents: read
@@ -52,6 +54,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        env:
+          ARIEL_RELEASE_SHA: ${{ inputs.source_sha }}
+      - name: Record expected public page
+        id: fingerprint
+        run: |
+          read -r fingerprint _ < <(sha256sum dist/index.html)
+          printf 'index_sha256=%s\n' "$fingerprint" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
@@ -69,9 +78,27 @@ jobs:
       - name: Publish selected commit
         id: publish
         uses: actions/deploy-pages@v4
-      - name: Record published commit
+      - name: Verify public game page
+        env:
+          PAGE_URL: ${{ steps.publish.outputs.page_url }}
+          EXPECTED_SHA256: ${{ needs.build.outputs.index_sha256 }}
+        run: |
+          page="$RUNNER_TEMP/ariel-live-index.html"
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --location --max-time 10 \
+              --header 'Cache-Control: no-cache' "$PAGE_URL" --output "$page"; then
+              read -r fingerprint _ < <(sha256sum "$page")
+              if [[ "$fingerprint" == "$EXPECTED_SHA256" ]]; then
+                exit 0
+              fi
+            fi
+            if [[ "$attempt" -lt 12 ]]; then sleep 10; fi
+          done
+          echo 'The public URL does not serve the selected build yet.' >&2
+          exit 1
+      - name: Record verified publication
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
           PAGE_URL: ${{ steps.publish.outputs.page_url }}
         run: |
-          printf 'Published `%s` to %s.\n' "$SOURCE_SHA" "$PAGE_URL" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Published `%s` and verified it at %s.\n' "$SOURCE_SHA" "$PAGE_URL" >> "$GITHUB_STEP_SUMMARY"

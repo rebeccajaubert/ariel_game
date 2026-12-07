@@ -1,3 +1,5 @@
+import { afterDormViews } from '../content/after-dorm'
+import type { DormProgress } from '../save/dorm-room'
 import type { DormStep } from '../content/dorm-room'
 import './dorm-room.css'
 
@@ -22,6 +24,24 @@ const checkpoints = {
 } satisfies Record<DormStep, string>
 const checkpointOrder = Object.keys(checkpoints) as DormStep[]
 
+export function previousDormPreview(progress: DormProgress): Partial<DormProgress> | undefined {
+  const sceneIndex = afterDormViews.findIndex(view => view === progress.view)
+  if (sceneIndex > 0) return { view: afterDormViews[sceneIndex - 1] }
+  if (sceneIndex === 0) return { view: progress.boxUnlocked ? 'radiator' : 'room' }
+  if (progress.boxUnlocked) {
+    if (progress.view === 'box' || progress.view === 'boxCode') {
+      return { view: 'boxCode', step: 'foundBox', boxUnlocked: false }
+    }
+    return { view: 'boxCode', step: 'foundBox' }
+  }
+  if (progress.view === 'boxCode') return { view: 'box', step: 'foundBox' }
+  if (progress.view === 'box' && progress.boxLine > 0) {
+    return { boxLine: progress.boxLine - 1 }
+  }
+  const step = checkpointOrder[checkpointOrder.indexOf(progress.step) - 1]
+  if (step) return { step, view: 'room' }
+}
+
 const url = new URL(window.location.href)
 export const devMode = url.searchParams.get('dev') === '1'
 
@@ -36,7 +56,11 @@ export function createDevLink() {
   return link
 }
 
-export function createDormDevPanel(onStart: (step: DormStep) => Promise<boolean>) {
+export function createDormDevPanel(
+  onStart: (step: DormStep) => Promise<boolean>,
+  onNextScene: () => Promise<boolean>,
+  onPrevious: () => Promise<boolean>,
+) {
   const panel = document.createElement('details')
   panel.className = 'dorm-dev-panel'
   panel.open = true
@@ -59,37 +83,39 @@ export function createDormDevPanel(onStart: (step: DormStep) => Promise<boolean>
   const previous = document.createElement('button')
   previous.type = 'button'
   previous.textContent = 'Étape précédente'
+  const next = document.createElement('button')
+  next.type = 'button'
+  next.textContent = 'Suivant'
   const actions = document.createElement('div')
   actions.className = 'dorm-dev-actions'
-  actions.append(start, previous, reset)
+  actions.append(start, previous, next, reset)
   form.append(label, actions, createDevLink())
   panel.append(summary, form)
 
-  let currentStep: DormStep = 'dressing'
   let jumping = false
-
-  function previousStep() {
-    return checkpointOrder[checkpointOrder.indexOf(currentStep) - 1]
-  }
+  let canAdvance = true
+  let canGoBack = false
 
   function updateControls() {
+    next.disabled = jumping || !canAdvance
     start.disabled = jumping
     reset.disabled = jumping
-    previous.disabled = jumping || !previousStep()
+    previous.disabled = jumping || !canGoBack
   }
 
-  function showStep(step: DormStep) {
-    currentStep = step
+  function showStep(step: DormStep, hasNextScene: boolean, hasPrevious: boolean) {
+    canAdvance = hasNextScene
+    canGoBack = hasPrevious
     select.value = step
     updateControls()
   }
 
-  async function jump(step: DormStep) {
+  async function jump(action: () => Promise<boolean>) {
     if (jumping) return
     jumping = true
     updateControls()
     try {
-      if (await onStart(step)) showStep(step)
+      await action()
     } finally {
       jumping = false
       updateControls()
@@ -98,13 +124,11 @@ export function createDormDevPanel(onStart: (step: DormStep) => Promise<boolean>
 
   form.addEventListener('submit', event => {
     event.preventDefault()
-    if (Object.hasOwn(checkpoints, select.value)) void jump(select.value as DormStep)
+    if (Object.hasOwn(checkpoints, select.value)) void jump(() => onStart(select.value as DormStep))
   })
-  reset.addEventListener('click', () => { void jump('dressing') })
-  previous.addEventListener('click', () => {
-    const step = previousStep()
-    if (step) void jump(step)
-  })
-  showStep(currentStep)
+  reset.addEventListener('click', () => { void jump(() => onStart('dressing')) })
+  previous.addEventListener('click', () => { void jump(onPrevious) })
+  next.addEventListener('click', () => { void jump(onNextScene) })
+  showStep('dressing', true, false)
   return { panel, showStep }
 }
