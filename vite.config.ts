@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
+import { webpArt } from './scripts/webp-art.ts'
 
 const worker = readFileSync(new URL('./src/service-worker.js', import.meta.url), 'utf8')
 const publicFiles = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']
@@ -12,7 +13,7 @@ export default defineConfig({
       input: ['index.html', 'dorm-room.html', 'fixtures.html'],
     },
   },
-  plugins: [{
+  plugins: [webpArt(), {
     name: 'offline-shell',
     apply: 'build',
     enforce: 'post',

@@ -1,0 +1,48 @@
+.dorm-dev-panel {
+  position: fixed;
+  z-index: 2;
+  top: max(64px, calc(env(safe-area-inset-top) + 48px));
+  right: max(8px, env(safe-area-inset-right));
+  width: max-content;
+  max-width: calc(100vw - 76px);
+  border: 1px solid #766453;
+  border-radius: 6px;
+  background: #201b18;
+  color: #fff3c8;
+  font: 14px system-ui, sans-serif;
+}
+
+.dorm-dev-panel summary {
+  padding: 9px 10px;
+  cursor: pointer;
+}
+
+.dorm-dev-panel form {
+  display: grid;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+.dorm-dev-panel label {
+  display: grid;
+  gap: 4px;
+}
+
+.dorm-dev-panel select,
+.dorm-dev-panel button {
+  min-width: 0;
+  min-height: 38px;
+  font: inherit;
+}
+
+.dorm-dev-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dorm-dev-panel a {
+  width: fit-content;
+  padding-block: 4px;
+  color: inherit;
+}

@@ -8,7 +8,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:dev": "npm run build -- --mode dev-preview --outDir dist-dev",
     "preview": "vite preview",
+    "preview:dev": "vite --mode dev-preview --host 127.0.0.1 --port 4192 --strictPort",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check": "npm test && npm run build && npm run test:e2e"
@@ -17,6 +19,7 @@
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
     "fake-indexeddb": "^6.2.8",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
