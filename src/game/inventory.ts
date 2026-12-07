@@ -1,17 +1,17 @@
 import { items, type ItemId } from '../content/items'
 
-function itemArt(id: ItemId, alt: string) {
+function itemArt(id: ItemId, alt: string, src = items[id].image) {
   const frame = document.createElement('span')
   frame.className = 'inventory-art'
   if (id === 'flashlight') frame.classList.add(`inventory-art--${id}`)
   const image = new Image()
-  image.src = items[id].image
+  image.src = src
   image.alt = alt
   frame.append(image)
   return frame
 }
 
-export function createInventory(openBox: () => Promise<boolean>) {
+export function createInventory(inspect: (id: 'lockbox' | 'ball') => Promise<boolean>) {
   const view = document.createElement('dialog')
   view.className = 'inventory-view'
   view.setAttribute('aria-labelledby', 'inventory-title')
@@ -29,17 +29,17 @@ export function createInventory(openBox: () => Promise<boolean>) {
 
   return {
     view,
-    open(ids: readonly ItemId[]) {
+    open(ids: readonly ItemId[], images: Partial<Record<ItemId, string>>) {
       detail.replaceChildren()
       const buttons = ids.map(id => {
         const { name, description } = items[id]
         const button = document.createElement('button')
         button.type = 'button'
-        button.setAttribute('aria-label', name)
-        button.append(itemArt(id, ''))
+        button.setAttribute('aria-label', id === 'lockbox' && images.lockbox ? 'Boîte ouverte' : name)
+        button.append(itemArt(id, '', images[id] ?? items[id].image))
         button.addEventListener('click', async () => {
-          if (id === 'lockbox') {
-            if (await openBox()) view.close()
+          if (id === 'lockbox' || id === 'ball') {
+            if (await inspect(id)) view.close()
             return
           }
           const artwork = itemArt(id, name)

@@ -7,6 +7,10 @@ export const differences = [
   [[85.5, 23.1], [85.1, 71.5]], // Horse’s mouth
   [[79.5, 36.7], [79.0, 85.5]], // Writing on the paper
   [[86.1, 33.4], [86.3, 82.6]], // Mouth of the person beside the car
+  [[63.7, 11.9], [63.0, 60.3]], // Point on the fence next to the pillar
+  [[73.4, 20.4], [72.8, 69.4]], // Loop in the horse’s harness
+  [[82.1, 19.7], [81.5, 68.2]], // Strap on the horse’s cheek
+  [[6.1, 42.7], [5.6, 91.0]], // Detail under the rear bumper
 ] as const
 
-export const differenceCount = differences.length
+export const requiredDifferences = 7

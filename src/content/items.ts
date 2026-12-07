@@ -1,8 +1,14 @@
 import jointArt from '../../generated-art/dorm-room/rug/jay.jpg.webp'
 import flashlightArt from '../../generated-art/dorm-room/desk/items/flashlight.webp'
 import boxArt from '../../generated-art/dorm-room/desk/items/box1.webp'
+import footballArt from '../../generated-art/dorm-room/under-bed/football_deflated.webp'
 
 export const items = {
+  ball: {
+    name: 'Ballon de foot',
+    image: footballArt,
+    description: 'Le ballon retrouvé sous le matelas.',
+  },
   joint: {
     name: 'Joint roulé',
     image: jointArt,

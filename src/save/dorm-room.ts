@@ -1,7 +1,7 @@
 import { isItemId, type ItemId } from '../content/items'
 import { dormBox, dormDialogue, type DormStep } from '../content/dorm-room'
 import { readOutfit, type Outfit } from '../content/wardrobe'
-import { differenceCount } from '../content/seven-differences'
+import { differences } from '../content/seven-differences'
 import { asRecord } from './snapshot'
 import { openSaveStore } from './store'
 
@@ -15,6 +15,8 @@ export interface DormProgress {
   boxLine: number
   inventory: ItemId[]
   inventoryTutorialSeen?: boolean
+  notebookSeen?: boolean
+  heartSeen?: boolean
   ballInflated?: boolean
   boxUnlocked?: boolean
   differencesFound?: number[]
@@ -40,15 +42,18 @@ function readProgress(value: unknown): DormProgress {
   }
   const inventory = record.inventory ?? (record.view === 'box' || boxLine > 0 ? ['lockbox'] : [])
   if (!Array.isArray(inventory) || !inventory.every(isItemId)) throw new Error('Inventaire invalide.')
+  if ((record.notebookSeen !== undefined && typeof record.notebookSeen !== 'boolean')
+      || (record.heartSeen !== undefined && typeof record.heartSeen !== 'boolean')) throw new Error('Indices invalides.')
+  if ((record.view === 'ball' || record.ballInflated) && !inventory.includes('ball')) inventory.push('ball')
   const differencesFound = record.differencesFound ?? []
   if (!Array.isArray(differencesFound) || !differencesFound.every(index =>
-    Number.isInteger(index) && index >= 0 && index < differenceCount)) {
+    Number.isInteger(index) && index >= 0 && index < differences.length)) {
     throw new Error('Progression des 7 différences invalide.')
   }
   let view = record.view as DormView
   if (view === 'bottomDrawer' && inventory.includes('flashlight')) view = 'deskClosed'
   if (view === 'rug' && inventory.includes('joint')) view = 'room'
-  return { version: 1, differencesFound: [...new Set(differencesFound)], ballInflated: record.ballInflated === true, boxUnlocked: record.boxUnlocked === true, inventoryTutorialSeen: record.inventoryTutorialSeen === true, inventory: [...new Set(inventory)], step: record.step as DormStep, view, boxLine, outfit: readOutfit(record.outfit) }
+  return { version: 1, notebookSeen: record.notebookSeen === true || view === 'notebook', heartSeen: record.heartSeen === true || view === 'heart', differencesFound: [...new Set(differencesFound)], ballInflated: record.ballInflated === true, boxUnlocked: record.boxUnlocked === true, inventoryTutorialSeen: record.inventoryTutorialSeen === true, inventory: [...new Set(inventory)], step: record.step as DormStep, view, boxLine, outfit: readOutfit(record.outfit) }
 }
 
 export async function openDormSave(mode: 'game' | 'dev' = 'game') {
