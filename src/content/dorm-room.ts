@@ -5,7 +5,7 @@ export const dormDialogue = {
   suspectsSomeone: { line: 'Mais qui m’emmerde comme ça ? Et pourquoi ?', next: 'looksForPhone' },
   looksForPhone: { line: 'Mon téléphone… Je vais appeler quelqu’un.', next: 'missingPhone' },
   missingPhone: {
-    narration: 'Ariel fouille sa chambre. Cinq minutes plus tard…',
+    narration: 'La fouille commence. Cinq minutes plus tard…',
     line: 'J’ai cherché partout. Trop bizarre… Où est passé mon téléphone ?',
     next: 'shoutsForHelp',
   },

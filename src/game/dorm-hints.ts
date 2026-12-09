@@ -27,7 +27,7 @@ export function dormHintTopics(progress: DormProgress): HintTopic[] {
   if (progress.boxUnlocked) {
     topics.push({ label: 'Le signal d’urgence', clues: [
       'Le mot dans la boîte est destiné à quelqu’un qui peut t’entendre.',
-      'Souviens-toi du tuyau par lequel tu appelais Elie.',
+      'Souviens-toi du tuyau qui transmettait le signal.',
       dormSignal.hint,
     ] })
     return topics
@@ -37,14 +37,14 @@ export function dormHintTopics(progress: DormProgress): HintTopic[] {
   const hasBall = progress.inventory.includes('ball')
   if (!hasBox) {
     topics.push({ label: 'Retrouver le code d’urgence', clues: [
-      'Où Ariel rangerait-il quelque chose qu’il ne veut pas perdre ?',
+      'Où rangerais-tu quelque chose que tu ne veux pas perdre ?',
       'Le bureau a de quoi cacher plus que des feuilles.',
       'Ouvre le tiroir du haut du bureau et examine la boîte.',
     ] })
   }
   if (hasBox && !progress.notebookSeen) {
     topics.push({ label: 'Le premier symbole', clues: [
-      'Ce signe appartient à un langage qu’Ariel a étudié.',
+      'Ce signe rappelle quelque chose vu en cours.',
       'Ses anciennes notes de maths pourraient te rendre service.',
       'Lis la dernière page du carnet dans le tiroir du milieu.',
     ] })
@@ -65,7 +65,7 @@ export function dormHintTopics(progress: DormProgress): HintTopic[] {
   if (hasBox && !progress.heartSeen) {
     topics.push({ label: 'Le troisième symbole', clues: [
       'Ce cœur te rappelle peut-être quelqu’un.',
-      'Cherche Violaine parmi les photos près du bureau.',
+      'Cherche le cadre avec un cœur parmi les photos près du bureau.',
       'Retourne la photo dans le cadre en forme de cœur.',
     ] })
   }

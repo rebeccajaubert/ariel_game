@@ -325,7 +325,7 @@ async function startDormRoom() {
   const knock = hotspot('drawer-item radiator-knock', 'Taper sur le radiateur', async () => {
     if (saving || progress.view !== 'radiator') return
     if (!progress.boxUnlocked) {
-      puzzleNotice.textContent = 'Il me faut le code d’urgence avant d’appeler Elie.'
+      puzzleNotice.textContent = 'Il faut le code d’urgence pour utiliser le radiateur.'
       return
     }
     knocks++

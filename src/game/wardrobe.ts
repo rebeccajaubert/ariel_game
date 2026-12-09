@@ -16,7 +16,7 @@ export function createWardrobe(onConfirm: (outfit: Outfit) => Promise<boolean>) 
   avatar.className = 'ariel'
   const base = new Image()
   base.src = arielArt
-  base.alt = 'Ariel'
+  base.alt = 'Personnage principal'
   avatar.append(base)
 
   const layers = layerOrder.map(slot => {

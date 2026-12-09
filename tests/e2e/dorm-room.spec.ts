@@ -13,7 +13,7 @@ test('Ariel cues the wardrobe in the Dorm Room opening', async ({ page, context,
   await expect(page.locator('.room-release')).toHaveText('Aperçu local')
   const manifestURL = await page.locator('link[rel="manifest"]').evaluate((link: HTMLLinkElement) => link.href)
   const manifest = await (await request.get(manifestURL)).json()
-  expect(manifest.short_name).toBe('Docteur X')
+  expect(manifest.short_name).toBe('Gift Escape Game')
   expect(manifest.display).toBe('standalone')
   expect(new URL(manifest.start_url, manifestURL).href).toBe(page.url())
 
@@ -21,17 +21,17 @@ test('Ariel cues the wardrobe in the Dorm Room opening', async ({ page, context,
   const menu = page.getByRole('dialog', { name: 'Armoire' })
   await expect(page.getByText('Je devrais m’habiller. J’ai bientôt cours.')).toBeVisible()
   await expect(page.locator('.wardrobe-arrow')).toBeVisible()
-  await expect(page.getByAltText('Ariel')).toBeHidden()
+  await expect(page.getByAltText('Personnage principal')).toBeHidden()
   for (const image of await page.locator('.room img:visible').all()) {
     await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0)
   }
 
   await wardrobe.click()
   await expect(menu).toBeVisible()
-  await expect(menu.getByAltText('Ariel')).toBeVisible()
+  await expect(menu.getByAltText('Personnage principal')).toBeVisible()
   await menu.getByRole('button', { name: 'Fermer l’armoire' }).click()
   await expect(menu).toBeHidden()
-  await expect(page.getByAltText('Ariel')).toBeHidden()
+  await expect(page.getByAltText('Personnage principal')).toBeHidden()
   await expect(wardrobe).toBeFocused()
 
   await page.goto('/ariel_game/dorm-room.html')
@@ -457,7 +457,7 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
   await expect(knock).toBeVisible()
   await knock.click()
   await expect(page.getByRole('img', { name: 'Corridor', exact: true })).toBeVisible()
-  await expect(page.getByRole('img', { name: 'Elie', exact: true })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Voisin du couloir', exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('img', { name: 'Corridor', exact: true })).toBeVisible()
 
