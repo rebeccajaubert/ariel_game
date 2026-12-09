@@ -2,7 +2,7 @@
 
 Updated December 7, 2026.
 
-- **Public branding.** The repository and its description use Gift Escape Game. App metadata and public text use the updated branding and keep existing save identifiers. Publication remains a separate release step. GitHub Pages reports the new repository path, which requires release verification.
+- **Public branding.** The repository and its description use Gift Escape Game. App metadata and public text use the updated branding and keep existing save identifiers. Publication remains a separate release step. The app and browser tests now use the new Pages path. A browser check covers loading an older save written under the previous path on the same origin.
 
 - **Current checkpoint.** Phase 1 gameplay and its integration are tracked in [PR #3](https://github.com/rebeccajaubert/gift-escape-game/pull/3). Atrium and Archive use the same renderer and save flow. Schema 3 records puzzle progress and preserves Phase 0 zone and checkpoint values.
 - **Phase 1 verification.** `npm run check` passed locally and in [GitHub CI on the gameplay commit](https://github.com/rebeccajaubert/gift-escape-game/actions/runs/46901715305) with 26 unit tests, a production build, and 10 Chromium and WebKit browser tests. Coverage includes wrong-target recovery, aborted saves, legacy checkpoints, offline resume with an item, and transfer into a clean browser context.
