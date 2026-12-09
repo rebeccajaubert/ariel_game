@@ -497,7 +497,7 @@ test('DEV Suivant previews each scene and resumes in the saved room', async ({ p
   const nextScene = page.getByRole('button', { name: 'Suivant', exact: true })
   const cast = page.locator('.room-cast').getByRole('img')
   const scenes = [
-    { name: 'Corridor', characters: ['Elie'] },
+    { name: 'Corridor', characters: ['Voisin du couloir'] },
     { name: 'Hallway', characters: ['Personnage 6', 'Personnage 12', 'Personnage 13'] },
     { name: 'Cuisine', characters: ['Personnage 4'] },
     { name: 'Campus-bar', characters: ['Personnage 1'] },
