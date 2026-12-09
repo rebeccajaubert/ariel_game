@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const base = '/ariel_game/'
+const base = '/gift-escape-game/'
 const fixtures = base + 'fixtures.html'
 
 async function solveAtrium(page: Page) {
@@ -34,8 +34,8 @@ test('serves the installable shell and resumes offline under the Pages prefix', 
   const response = await request.get(manifestURL)
   expect(response.ok()).toBeTruthy()
   const manifest = await response.json()
-  expect(manifest.name).toBe('Docteur X')
-  expect(manifest.short_name).toBe('Docteur X')
+  expect(manifest.name).toBe('Gift Escape Game')
+  expect(manifest.short_name).toBe('Gift Escape Game')
   expect(manifest.display).toBe('standalone')
   for (const key of ['id', 'start_url', 'scope']) {
     expect(new URL(manifest[key], manifestURL).pathname).toBe(base)
@@ -171,12 +171,17 @@ test('renders hotspot feedback, ordered hints, item use and solved progress afte
   await expect(next).toBeDisabled()
 })
 
-test('opens a Phase 0 checkpoint in its original zone and continues through gameplay', async ({ page }) => {
+test('opens a Phase 0 checkpoint after the Pages path changes and continues through gameplay', async ({ page }) => {
   await page.goto(fixtures)
   await expect(page.getByRole('heading', { name: 'Fixture Atrium' })).toBeVisible()
+  const previousURL = '/ariel_game/fixtures.html'
+  await page.route('**' + previousURL, route =>
+    route.fulfill({ contentType: 'text/html', body: '<title>Previous game URL</title>' }),
+  )
+  await page.goto(previousURL)
   await seedPhaseZeroSave(page, 'archive')
 
-  await page.reload()
+  await page.goto(fixtures)
   await expect(page.getByRole('heading', { name: 'Fixture Archive' })).toBeVisible()
   await expect(page.getByText('Checkpoint 3')).toBeVisible()
   const next = page.getByRole('button', { name: 'Continue' })

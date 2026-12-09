@@ -9,11 +9,11 @@ async function tapThought(page: Page, line: string | RegExp) {
 }
 
 test('Ariel cues the wardrobe in the Dorm Room opening', async ({ page, context, request }) => {
-  await page.goto('/ariel_game/')
+  await page.goto('/gift-escape-game/')
   await expect(page.locator('.room-release')).toHaveText('Aperçu local')
   const manifestURL = await page.locator('link[rel="manifest"]').evaluate((link: HTMLLinkElement) => link.href)
   const manifest = await (await request.get(manifestURL)).json()
-  expect(manifest.short_name).toBe('Docteur X')
+  expect(manifest.short_name).toBe('Gift Escape Game')
   expect(manifest.display).toBe('standalone')
   expect(new URL(manifest.start_url, manifestURL).href).toBe(page.url())
 
@@ -21,21 +21,21 @@ test('Ariel cues the wardrobe in the Dorm Room opening', async ({ page, context,
   const menu = page.getByRole('dialog', { name: 'Armoire' })
   await expect(page.getByText('Je devrais m’habiller. J’ai bientôt cours.')).toBeVisible()
   await expect(page.locator('.wardrobe-arrow')).toBeVisible()
-  await expect(page.getByAltText('Ariel')).toBeHidden()
+  await expect(page.getByAltText('Personnage principal')).toBeHidden()
   for (const image of await page.locator('.room img:visible').all()) {
     await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0)
   }
 
   await wardrobe.click()
   await expect(menu).toBeVisible()
-  await expect(menu.getByAltText('Ariel')).toBeVisible()
+  await expect(menu.getByAltText('Personnage principal')).toBeVisible()
   await menu.getByRole('button', { name: 'Fermer l’armoire' }).click()
   await expect(menu).toBeHidden()
-  await expect(page.getByAltText('Ariel')).toBeHidden()
+  await expect(page.getByAltText('Personnage principal')).toBeHidden()
   await expect(wardrobe).toBeFocused()
 
-  await page.goto('/ariel_game/dorm-room.html')
-  await expect(page).toHaveURL(new URL('/ariel_game/', page.url()).href)
+  await page.goto('/gift-escape-game/dorm-room.html')
+  await expect(page).toHaveURL(new URL('/gift-escape-game/', page.url()).href)
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
   await context.setOffline(true)
   await page.reload()
@@ -45,7 +45,7 @@ test('Ariel cues the wardrobe in the Dorm Room opening', async ({ page, context,
 })
 
 test('previews, replaces and confirms clothes by category', async ({ page }) => {
-  await page.goto('/ariel_game/')
+  await page.goto('/gift-escape-game/')
   const wardrobe = page.getByRole('button', { name: 'Ouvrir l’armoire' })
   const menu = page.getByRole('dialog', { name: 'Armoire' })
   await wardrobe.click()
@@ -84,7 +84,7 @@ test('shows the lock effect and advances Ariel’s thought when the bubble is ta
       document.body.dataset.clicks = String(Number(document.body.dataset.clicks ?? 0) + 1)
     }
   })
-  await page.goto('/ariel_game/')
+  await page.goto('/gift-escape-game/')
   const wardrobe = page.getByRole('button', { name: 'Ouvrir l’armoire' })
   const menu = page.getByRole('dialog', { name: 'Armoire' })
   const confirm = menu.getByRole('button', { name: 'Porter cette tenue' })
@@ -102,7 +102,7 @@ test('shows the lock effect and advances Ariel’s thought when the bubble is ta
   await confirm.click()
   await expect(menu).toBeHidden()
   await expect(page.getByRole('main', { name: 'Chambre' })).toBeVisible()
-  await expect(page).toHaveURL(/\/ariel_game\/$/)
+  await expect(page).toHaveURL(new URL('/gift-escape-game/', page.url()).href)
   await expect(page.getByText('CLIC !', { exact: true })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Clic. Ça vient de la porte du couloir.' })).toHaveCount(1)
   await expect(page.getByText('Hein ? Qu’est-ce qui se passe avec ma porte ?')).toBeVisible()
@@ -133,7 +133,7 @@ test('shows the lock effect and advances Ariel’s thought when the bubble is ta
 })
 
 test('resumes the confirmed outfit and progress after closing the page', async ({ page, context }) => {
-  const root = '/ariel_game/'
+  const root = '/gift-escape-game/'
   await page.goto(root)
   await page.getByRole('button', { name: 'Inventaire', exact: true }).click()
   await expect(page.getByText('Touche la sacoche pour ouvrir ton inventaire.', { exact: true })).toBeHidden()
@@ -261,7 +261,7 @@ test('resumes the confirmed outfit and progress after closing the page', async (
 })
 
 test('starts at any DEV checkpoint and resets without changing the normal save', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4174/ariel_game/')
+  await page.goto('http://127.0.0.1:4174/gift-escape-game/')
   await page.getByRole('button', { name: 'Ouvrir l’armoire' }).click()
   await page.getByRole('button', { name: 'Porter cette tenue' }).click()
   await expect(page.getByText(/Qu’est-ce qui se passe avec ma porte/)).toBeVisible()
@@ -293,14 +293,14 @@ test('starts at any DEV checkpoint and resets without changing the normal save',
 })
 
 test('the production build ignores the DEV query even on localhost', async ({ page }) => {
-  await page.goto('/ariel_game/?dev=1')
+  await page.goto('/gift-escape-game/?dev=1')
   await expect(page.getByText('Je devrais m’habiller. J’ai bientôt cours.')).toBeVisible()
   await expect(page.getByLabel('Point de départ')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Mode DEV', exact: true })).toHaveCount(0)
 })
 
 test('inspects the notebook, saves the flashlight and zooms both frame groups', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
   await page.getByLabel('Point de départ').selectOption('searching')
   await page.getByRole('button', { name: 'Démarrer ici' }).click()
   const drawers = page.getByRole('button', { name: 'Fouiller les tiroirs' })
@@ -358,7 +358,7 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
       navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied', 'NotAllowedError') }
     }
   })
-  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
   await page.getByLabel('Point de départ').selectOption('searching')
   await page.getByRole('button', { name: 'Démarrer ici' }).click()
   await page.getByText('Mode DEV · Partie de test', { exact: true }).click()
@@ -457,7 +457,7 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
   await expect(knock).toBeVisible()
   await knock.click()
   await expect(page.getByRole('img', { name: 'Corridor', exact: true })).toBeVisible()
-  await expect(page.getByRole('img', { name: 'Elie', exact: true })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Voisin du couloir', exact: true })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('img', { name: 'Corridor', exact: true })).toBeVisible()
 
@@ -493,11 +493,11 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
 })
 
 test('DEV Suivant previews each scene and resumes in the saved room', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
   const nextScene = page.getByRole('button', { name: 'Suivant', exact: true })
   const cast = page.locator('.room-cast').getByRole('img')
   const scenes = [
-    { name: 'Corridor', characters: ['Elie'] },
+    { name: 'Corridor', characters: ['Voisin du couloir'] },
     { name: 'Hallway', characters: ['Personnage 6', 'Personnage 12', 'Personnage 13'] },
     { name: 'Cuisine', characters: ['Personnage 4'] },
     { name: 'Campus-bar', characters: ['Personnage 1'] },
@@ -585,7 +585,7 @@ test('listens only after choosing to inflate and reveals the digit after a breat
     }
     Object.defineProperty(window, 'AudioContext', { value: TestAudioContext })
   })
-  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
   await page.getByLabel('Point de départ').selectOption('searching')
   await page.getByRole('button', { name: 'Démarrer ici' }).click()
   await page.getByText('Mode DEV · Partie de test', { exact: true }).click()
@@ -614,7 +614,7 @@ test('listens only after choosing to inflate and reveals the digit after a breat
 })
 
 test('opens the supplied laptop screens and saves the item found under the rug', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
   await page.getByLabel('Point de départ').selectOption('searching')
   await page.getByRole('button', { name: 'Démarrer ici' }).click()
   const panel = page.getByText('Mode DEV · Partie de test', { exact: true })
@@ -671,7 +671,7 @@ test('opens the supplied laptop screens and saves the item found under the rug',
 })
 
 test('the optional board game saves unique finds and ends with Ariel’s thought', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
   await page.getByLabel('Point de départ').selectOption('searching')
   await page.getByRole('button', { name: 'Démarrer ici' }).click()
   await page.getByText('Mode DEV · Partie de test', { exact: true }).click()
@@ -730,7 +730,7 @@ test('the optional board game saves unique finds and ends with Ariel’s thought
 })
 
 test('finds the lighter in the jacket pocket and keeps it after reloading', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
   await page.getByLabel('Point de départ').selectOption('searching')
   await page.getByRole('button', { name: 'Démarrer ici' }).click()
   await page.getByText('Mode DEV · Partie de test', { exact: true }).click()
@@ -753,7 +753,7 @@ test('finds the lighter in the jacket pocket and keeps it after reloading', asyn
 
 
 test('opens the visible desk objects directly from the jacket close-up', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
   await page.getByLabel('Point de départ').selectOption('searching')
   await page.getByRole('button', { name: 'Démarrer ici' }).click()
   await page.getByText('Mode DEV · Partie de test', { exact: true }).click()
@@ -796,7 +796,7 @@ test('opens the visible desk objects directly from the jacket close-up', async (
 })
 
 test('opens visible desk objects from the drawer close-ups', async ({ page }) => {
-  await page.goto('http://127.0.0.1:4174/ariel_game/?dev=1')
+  await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
   await page.getByLabel('Point de départ').selectOption('foundBox')
   await page.getByRole('button', { name: 'Démarrer ici' }).click()
   await page.getByText('Mode DEV · Partie de test', { exact: true }).click()

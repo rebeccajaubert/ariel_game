@@ -26,7 +26,7 @@ export const afterDormArt = {
     name: 'Corridor',
     backdrop: corridor,
     aspectRatio: 768 / 1376,
-    characters: [{ name: 'Elie', image: character10, x: 27, feet: 81, height: 35 }],
+    characters: [{ name: 'Voisin du couloir', image: character10, x: 27, feet: 81, height: 35 }],
   },
   hallway: {
     name: 'Hallway',

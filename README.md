@@ -1,4 +1,4 @@
-# Docteur X
+# Gift Escape Game
 
 A single-player escape game designed as a Home Screen web app for iPhone. The game runs on GitHub Pages and stores progress locally.
 

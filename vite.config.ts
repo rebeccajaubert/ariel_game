@@ -10,7 +10,7 @@ if (releaseSha && !/^[0-9a-f]{40}$/.test(releaseSha)) throw new Error('Invalid A
 const publicFiles = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']
 
 export default defineConfig({
-  base: '/ariel_game/',
+  base: '/gift-escape-game/',
   build: {
     rollupOptions: {
       input: ['index.html', 'dorm-room.html', 'fixtures.html'],
