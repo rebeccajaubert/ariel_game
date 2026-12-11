@@ -2,6 +2,8 @@
 
 Updated December 11, 2026.
 
+- **Colin’s sequence.** The player sees 11 and enters 22 followed by 10. The final hint starts from 11. The bedroom playthrough checks rejection of the old answer and awards the glasses for the new answer. Publication requires green main CI and live verification.
+
 - **Laura’s console.** Removed the visible title and the captions below the flame and victory screens. Fermer stays above the console, and tapping the victory screen still returns to Laura’s testimony. The production build and the Kitchen battle test passed in Chromium and mobile WebKit. Publication requires passing CI on the selected main revision.
 
 - **Aurel’s dialogue portrait.** Reduced the zoom and recentered the portrait in the dialogue bubble. Visually checked the result at iPhone 15 size in the local preview. The release requires passing PR and main CI, followed by manual Pages publication and live verification.

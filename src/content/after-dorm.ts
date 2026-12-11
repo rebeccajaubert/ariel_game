@@ -179,12 +179,12 @@ export const riddles = {
 } as const
 
 export const recamanPuzzle = {
-  terms: [0, 1, 3, 6, 2, 7, 13, 20, 12, 21],
-  answer: [11, 22],
+  terms: [0, 1, 3, 6, 2, 7, 13, 20, 12, 21, 11],
+  answer: [22, 10],
   hints: [
     'Regarde de combien on bouge entre deux nombres, qu’on avance ou qu’on recule.',
     'Les sauts font 1, puis 2, puis 3, puis 4 cases… À chaque saut, essaie d’abord de reculer.',
-    'Si reculer te fait passer sous zéro ou retomber sur un nombre déjà écrit, avance du même nombre de cases. Depuis 21, le prochain saut fait 10 cases.',
+    'Si reculer te fait passer sous zéro ou retomber sur un nombre déjà écrit, avance du même nombre de cases. Depuis 11, le prochain saut fait 11 cases.',
   ],
 } as const
 
