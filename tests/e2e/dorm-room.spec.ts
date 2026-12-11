@@ -254,6 +254,7 @@ test('resumes the confirmed outfit and progress after closing the page', async (
   await lockbox.click()
   await expect(inventory).toBeHidden()
   await expect(atDesk.getByRole('textbox', { name: 'Combinaison de la boîte' })).toBeFocused()
+  await expect(atDesk.getByText(/Une intégrale, un cercle et un cœur/)).toBeHidden()
   await atDesk.getByRole('button', { name: 'Retour à la chambre', exact: true }).click()
   await expect(atDesk.getByText('Touche la sacoche pour ouvrir ton inventaire.', { exact: true })).toBeHidden()
   await atDesk.reload()
