@@ -1006,6 +1006,7 @@ async function startDormRoom() {
       openChallenge ? challengeLabel : undefined)
     dialogue.classList.toggle('dialogue--npc', Boolean(actor))
     dialogue.classList.toggle('dialogue--group', speaker === 'Tous')
+    dialogue.classList.toggle('dialogue--hall-recap', showHallRecap)
     if (actor && active?.character === 'amin') dialogue.classList.add('dialogue--amin')
     if (inRoom && step === 'searching' && searchTutorialDeadline === undefined) {
       const duration = 3500

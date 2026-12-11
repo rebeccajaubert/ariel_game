@@ -103,7 +103,7 @@ test('shows the lock effect and advances Ariel’s thought when the bubble is ta
   await confirm.click()
   await expect(menu).toBeHidden()
   await expect(page.getByRole('main', { name: 'Chambre' })).toBeVisible()
-  await expect(page).toHaveURL(/\/ariel_game\/$/)
+  await expect(page).toHaveURL(new URL('/gift-escape-game/', page.url()).href)
   await expect(page.getByText('CLIC !', { exact: true })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Clic. Ça vient de la porte du couloir.' })).toHaveCount(1)
   await expect(page.getByText('Hein ? Qu’est-ce qui se passe avec ma porte ?')).toBeVisible()

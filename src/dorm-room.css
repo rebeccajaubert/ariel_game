@@ -976,6 +976,10 @@ body {
   font-size: clamp(12px, 3.65cqw, 21px);
 }
 
+.room--after-dorm .dialogue--hall-recap p {
+  font-size: clamp(12px, 3.25cqw, 20px);
+}
+
 .hunt-collection ul {
   margin: .5rem 0 1rem;
   padding: 0;
