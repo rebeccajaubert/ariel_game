@@ -332,7 +332,10 @@ async function startDormRoom() {
   let microphoneRequest = 0
   let listening = false
   let failedInflations = 0
+  const signalSteps = Array.from(dormSignal.pattern.matchAll(/[·−]/g),
+    ({ index }) => dormSignal.pattern.slice(0, index + 1))
   let knocks = 0
+  let corridorTimer: number | undefined
   const inflate = () => {
     if (progress.view === 'ball') void commit({ ...progress, ballInflated: true })
   }
@@ -391,23 +394,28 @@ async function startDormRoom() {
       unlock.click()
     }
   })
-  const knock = hotspot('drawer-item radiator-knock', 'Taper sur le radiateur', async () => {
+  const knock = hotspot('drawer-item radiator-knock', 'Taper sur le radiateur', () => {
     if (saving || progress.view !== 'radiator') return
     if (!progress.boxUnlocked) {
       puzzleNotice.textContent = 'Il faut le code d’urgence pour utiliser le radiateur.'
       return
     }
-    knocks++
-    puzzleNotice.textContent = '• '.repeat(knocks)
+    if (knocks === signalSteps.length) return
+    const signal = document.createElement('span')
+    signal.setAttribute('aria-hidden', 'true')
+    signal.textContent = signalSteps[knocks++]
+    puzzleNotice.replaceChildren(signal)
     const count = document.createElement('span')
     count.className = 'visually-hidden'
     count.textContent = knocks === 1 ? '1 coup' : knocks + ' coups'
     puzzleNotice.append(count)
-    if (knocks === dormSignal.knocksRequired) {
-      if (!await commit({ ...progress, view: 'corridor', corridorBeat: corridorDialogue[0].id })) {
-        knocks = 0
-        puzzleNotice.textContent = 'Essaie de nouveau.'
-      }
+    if (knocks === signalSteps.length) {
+      corridorTimer = window.setTimeout(async () => {
+        if (!await commit({ ...progress, view: 'corridor', corridorBeat: corridorDialogue[0].id })) {
+          knocks = 0
+          puzzleNotice.textContent = 'Essaie de nouveau.'
+        }
+      }, 800)
     }
   })
   controls.append(code, unlock, breathe, manualInflate, puzzleNotice)
@@ -870,9 +878,10 @@ async function startDormRoom() {
       listening = false
       breathe.disabled = false
       breathe.classList.remove('inflation-attempt')
+      window.clearTimeout(corridorTimer)
       knocks = 0
     }
-    puzzleNotice.textContent = ''
+    if (!knocks) puzzleNotice.textContent = ''
     const canEnterCode = view === 'boxCode' && !progress.boxUnlocked
     code.hidden = unlock.hidden = !canEnterCode
     breathe.hidden = view !== 'ball' || progress.ballInflated === true
