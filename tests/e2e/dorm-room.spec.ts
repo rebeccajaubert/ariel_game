@@ -11,6 +11,8 @@ async function tapThought(page: Page, line: string | RegExp) {
 
 test('Ariel cues the wardrobe in the Dorm Room opening', async ({ page, context, request }) => {
   await page.goto('/gift-escape-game/')
+  await expect(page).toHaveTitle('My Escape Game')
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', 'My Escape Game')
   await expect(page.locator('.room-release')).toHaveText('Aperçu local')
   await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'My Escape Game')
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('sizes', '180x180')
