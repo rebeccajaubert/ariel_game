@@ -959,7 +959,7 @@ async function startDormRoom() {
     renderRoute(view, canLeave)
 
     const inspectionLines = {
-      boxCode: progress.boxUnlocked ? dormSignal.boxLine : 'Une intégrale, un cercle et un cœur. Trois symboles, trois chiffres.',
+      boxCode: progress.boxUnlocked ? dormSignal.boxLine : '',
       middleDrawer: 'Mon carnet de maths ! Il y a une intégrale à la dernière page.',
       notebook: 'Mes vieilles notes de maths.',
       deskFrames: 'J’adore ces photos',
