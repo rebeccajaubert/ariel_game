@@ -10,10 +10,43 @@ permissions:
   contents: read
 
 jobs:
-  phase-0:
-    name: Phase 0 checks
+  prior-checks:
+    name: Verify tested tree on main
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      run-id: ${{ steps.lookup.outputs.run-id }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if run_id=$(bash scripts/find-tested-pr.sh); then
+            printf 'run-id=%s\n' "$run_id" >> "$GITHUB_OUTPUT"
+          else
+            echo 'No successful PR run for this exact tree. Running the full suite.'
+          fi
+
+  test:
+    name: Tests (${{ matrix.browser }})
+    needs: prior-checks
+    if: ${{ !cancelled() && (needs.prior-checks.result != 'success' || needs.prior-checks.outputs.run-id == '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -23,5 +56,52 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run check
+      - name: Install browser and system dependencies
+        run: |
+          timeout --kill-after=5s 90s npx playwright install --with-deps --only-shell "$BROWSER" ||
+            timeout --kill-after=5s 90s npx playwright install --with-deps --only-shell "$BROWSER"
+      - run: npm test
+        if: matrix.browser == 'chromium'
+      - run: npm run build
+      - run: npm run test:e2e -- --fully-parallel --project="$BROWSER"
+
+  phase-0:
+    name: Phase 0 checks
+    needs: [prior-checks, test]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require passing tests for the checked tree
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+          LOOKUP_RESULT: ${{ needs.prior-checks.result }}
+          PRIOR_RUN: ${{ needs.prior-checks.outputs.run-id }}
+        run: |
+          if [[ "$TEST_RESULT" == success ]]; then
+            exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != push || "$TEST_RESULT" != skipped ||
+                "$LOOKUP_RESULT" != success || -z "$PRIOR_RUN" ]]; then
+            exit 1
+          fi
+          printf 'Tree for commit `%s` passed CI in PR run [%s](%s/%s/actions/runs/%s).\n' \
+            "$GITHUB_SHA" "$PRIOR_RUN" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PRIOR_RUN" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v6
+        if: github.event_name == 'pull_request'
+        with:
+          persist-credentials: false
+      - name: Record tested tree
+        if: github.event_name == 'pull_request'
+        id: tree
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          printf 'hash=%s\n' "$tree" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$tree" > "$RUNNER_TEMP/tested-tree"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: tested-tree-${{ steps.tree.outputs.hash }}
+          path: ${{ runner.temp }}/tested-tree
+          overwrite: true
+          if-no-files-found: error

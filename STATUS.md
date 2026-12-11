@@ -2,6 +2,8 @@
 
 Updated December 11, 2026.
 
+- **Faster release checks.** PR #14 passed independent review and its initial CI ran all 43 unit and 46 browser tests in 3 min 30 s. PR #13 CI took 3 min 53 s and the repeat on main took 4 min 29 s. PR #14 now includes the REGIS radiator checkpoint. Run CI for the updated PR before squashing, then measure whether the exact main SHA reuses CI for the matching Git tree. Pages publication remains manual and requires separate approval.
+
 - **REGIS radiator signal.** Each of the eleven knocks reveals the corresponding mark from the box note after the box is open. Press duration and pauses do not change the pattern. The completed signal remains visible briefly before Elie arrives. Publication requires passing PR and main CI.
 
 - **Retired test saves page.** Removed the opening-screen link, the old fixture page, and its dedicated browser interface. The old URL returns 404 in the local production preview. Verified the removal, offline launch, normal save resume, and DEV checkpoints in Chromium and mobile WebKit. The production build, 43 unit tests, and all 46 browser tests passed. Release approved. PR and main CI are pending.
