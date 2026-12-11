@@ -1257,6 +1257,10 @@ for (const fromBedroom of [false, true]) {
       if (witness === 'Aurel' || witness === 'Adri') {
         const portrait = page.locator('.room-conversation .dialogue-portrait img')
         await expect(portrait).toHaveAttribute('src', witness === 'Aurel' ? /character_13-/ : /character_12-/)
+        const portraitScale = await portrait.evaluate(image =>
+          image.getBoundingClientRect().width / image.parentElement!.clientWidth
+        )
+        expect(portraitScale).toBeCloseTo(witness === 'Aurel' ? 1.45 : 2.2, 1)
       }
       if (witness === 'Adri') {
         await page.reload()

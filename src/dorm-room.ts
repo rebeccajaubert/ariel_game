@@ -1024,6 +1024,7 @@ async function startDormRoom() {
     dialogue.classList.toggle('dialogue--group', speaker === 'Tous')
     dialogue.classList.toggle('dialogue--hall-recap', showHallRecap)
     if (actor && active?.character === 'amin') dialogue.classList.add('dialogue--amin')
+    if (actor?.name === 'Aurel') dialogue.classList.add('dialogue--aurel')
     if (inRoom && step === 'searching' && searchTutorialDeadline === undefined) {
       const duration = 3500
       searchTutorialDeadline = performance.now() + duration

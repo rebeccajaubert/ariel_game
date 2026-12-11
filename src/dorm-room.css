@@ -655,6 +655,12 @@ body {
   top: 7%;
 }
 
+.dialogue--aurel .dialogue-portrait img {
+  width: 145%;
+  left: -32%;
+  top: 5%;
+}
+
 .heart-frame-hotspot { inset: 32% 19% auto 52%; height: 16%; }
 .mattress-hotspot {
   z-index: 1;
