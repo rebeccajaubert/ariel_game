@@ -1361,9 +1361,12 @@ body:has(.dorm-dev-panel) .hunt-route {
   top: 52%;
 }
 
+.hunt-dialog:has(.hunt-battle) {
+  padding-block-start: calc(44px + 1.65rem);
+}
+
 .hunt-dialog:has(.hunt-battle) h2 {
-  min-height: 2.75rem;
-  padding-inline-end: 5.5rem;
+  display: none;
 }
 
 .hunt-dialog:has(.hunt-battle) > button:last-child {
@@ -1378,6 +1381,10 @@ body:has(.dorm-dev-panel) .hunt-route {
 
 .hunt-dialog:has(.hunt-battle) > [role="status"] {
   aspect-ratio: 100 / 27;
+}
+
+.hunt-dialog:has(.hunt-battle) > [role="status"]:empty {
+  display: none;
 }
 
 .hunt-dialog > [role="status"] .dialogue p {

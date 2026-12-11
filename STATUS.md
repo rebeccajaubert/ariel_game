@@ -2,6 +2,8 @@
 
 Updated December 11, 2026.
 
+- **Laura’s console.** Removed the visible title and the captions below the flame and victory screens. Fermer stays above the console, and tapping the victory screen still returns to Laura’s testimony. The production build and the Kitchen battle test passed in Chromium and mobile WebKit. Publication requires passing CI on the selected main revision.
+
 - **Aurel’s dialogue portrait.** Reduced the zoom and recentered the portrait in the dialogue bubble. Visually checked the result at iPhone 15 size in the local preview. The release requires passing PR and main CI, followed by manual Pages publication and live verification.
 
 - **Locked box dialogue.** Removed Ariel’s line listing the engraved symbols from the combination screen. GitHub CI and manual Pages verification are the release gates.

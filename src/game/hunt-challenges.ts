@@ -215,13 +215,12 @@ export function createHuntChallenges(
         if (!view.open) return
         menu.hidden = true
         flames.hidden = false
-        status.textContent = 'Pyroli utilise Lance-Flammes !'
+        status.replaceChildren()
         await new Promise(resolve => window.setTimeout(resolve, 1650))
         if (!view.open) return
         flames.hidden = true
         victory.hidden = false
         leaveBattle.hidden = false
-        status.textContent = 'Rattatac est K.-O. ! Touche l’image pour continuer.'
         leaveBattle.focus()
         await new Promise<void>(resolve => {
           view.addEventListener('close', () => resolve(), { once: true })
