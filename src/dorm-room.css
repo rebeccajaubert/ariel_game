@@ -110,6 +110,8 @@ body {
   top: max(8px, env(safe-area-inset-top));
   right: max(8px, env(safe-area-inset-right));
   display: flex;
+  align-items: flex-end;
+  flex-direction: column;
   gap: 4px;
 }
 
@@ -122,8 +124,6 @@ body {
 }
 
 .room-release {
-  position: absolute;
-  inset: calc(100% + 2px) 0 auto auto;
   padding: 2px 5px;
   border-radius: 3px;
   background: #201b18;

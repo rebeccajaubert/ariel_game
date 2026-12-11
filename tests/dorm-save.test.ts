@@ -5,6 +5,13 @@ import { openSaveStore } from '../src/save/store'
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('keeps credit for the short film in saves that required finishing it', async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory())
+  const store = await openSaveStore()
+  await store.writeRecord('dorm-room', { ...newDormProgress(), shortFilmFinished: true }, 0)
+  expect((await openDormSave()).initial.shortFilmOpened).toBe(true)
+})
+
 it.each([
   ['ball', false, ['flashlight', 'ball']],
   ['room', true, ['flashlight', 'ball']],

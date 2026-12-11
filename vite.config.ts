@@ -11,9 +11,10 @@ const publicFiles = ['manifest.webmanifest', 'my-escape-game-icon-180.png', 'ico
 
 export default defineConfig({
   base: '/gift-escape-game/',
+  appType: 'mpa',
   build: {
     rollupOptions: {
-      input: ['index.html', 'dorm-room.html', 'fixtures.html'],
+      input: ['index.html', 'dorm-room.html'],
     },
   },
   plugins: [webpArt(), {

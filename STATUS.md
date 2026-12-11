@@ -2,6 +2,14 @@
 
 Updated December 11, 2026.
 
+- **Retired test saves page.** Removed the opening-screen link, the old fixture page, and its dedicated browser interface. The old URL returns 404 in the local production preview. Verified the removal, offline launch, normal save resume, and DEV checkpoints in Chromium and mobile WebKit. The production build, 43 unit tests, and all 46 browser tests passed. Release approved. PR and main CI are pending.
+
+- **Bedroom activities in the final collection.** Court-métrage counts toward happiness as soon as it is opened. Saves that recorded completed playback keep the point. Court-métrage and the completed seven-differences puzzle have their own entries and location hints in the 12-entry final collection. The production build, 43 unit tests, and four Chromium and mobile WebKit playthroughs passed, covering both collection states and the score after reload. Release approved. PR and main CI are pending.
+
+- **Lance-Flammes timing.** The flame image stays visible for 1.65 seconds before the victory screen. The production build, 42 unit tests, and the Kitchen battle test in Chromium and mobile WebKit passed. Release approved. PR and main CI are pending.
+
+- **Hall recap and opened letter.** Opening the letter saves the discovery and hides Ariel’s recap line about the mailboxes, even if the puzzle remains unsolved. The production build, 42 unit tests, and four Chromium and mobile WebKit playthroughs passed, covering opening the letter before and after the testimonies and reloading the hall. Release approved. PR and main CI are pending.
+
 - **Game link preview.** The page title and Open Graph title now match the My Escape Game installation label. The public URL and save IDs are unchanged. The previous installation name and icon update was published as `867eac11`. Next are GitHub CI and live verification of the corrected share title.
 
 - **Recamán’s sequence.** Colin asks for the next two terms of Recamán’s sequence. The three clues appear one at a time and remain readable after a wrong answer. Correct entries award the dark glasses through the existing pickup. The production build, 42 unit tests, and two Chromium and mobile WebKit playthroughs passed. Checked both fields and all three visible hints in the iPhone 15 DEV preview.

@@ -17,13 +17,14 @@ export interface DormProgress {
   corridorBeat?: CorridorBeat
   sceneDialogue?: { character: SceneConversationId; beat: string }
   hallRecapContinued?: boolean
+  hallLetterOpened?: boolean
   completedConversations?: SceneConversationId[]
   challenges?: SceneConversationId[]
   saladBitesTaken?: number
   pongCups?: number[]
   tunnelBeat?: TunnelBeat
   partyBeat?: number
-  shortFilmFinished?: boolean
+  shortFilmOpened?: boolean
   inventory: ItemId[]
   inventoryTutorialSeen?: boolean
   notebookSeen?: boolean
@@ -91,11 +92,12 @@ function readProgress(value: unknown): DormProgress {
   const partyBeat = typeof record.partyBeat === 'number' && Number.isInteger(record.partyBeat)
     && record.partyBeat >= 0 ? record.partyBeat : 0
   return { version: 1, corridorBeat, sceneDialogue, hallRecapContinued: record.hallRecapContinued === true,
-    completedConversations, challenges,
+    hallLetterOpened: record.hallLetterOpened === true, completedConversations, challenges,
     saladBitesTaken: typeof record.saladBitesTaken === 'number' && Number.isInteger(record.saladBitesTaken)
       && record.saladBitesTaken >= 0 && record.saladBitesTaken < saladBitesRequired ? record.saladBitesTaken : 0,
     pongCups, tunnelBeat, partyBeat,
-    shortFilmFinished: record.shortFilmFinished === true, notebookSeen: record.notebookSeen === true || view === 'notebook', heartSeen: record.heartSeen === true || view === 'heart', differencesFound: [...new Set(differencesFound)], ballInflated: record.ballInflated === true, boxUnlocked: record.boxUnlocked === true, inventoryTutorialSeen: record.inventoryTutorialSeen === true, inventory: [...new Set(inventory)], step: record.step as DormStep, view, boxLine, outfit: readOutfit(record.outfit) }
+    shortFilmOpened: record.shortFilmOpened === true || record.shortFilmFinished === true,
+    notebookSeen: record.notebookSeen === true || view === 'notebook', heartSeen: record.heartSeen === true || view === 'heart', differencesFound: [...new Set(differencesFound)], ballInflated: record.ballInflated === true, boxUnlocked: record.boxUnlocked === true, inventoryTutorialSeen: record.inventoryTutorialSeen === true, inventory: [...new Set(inventory)], step: record.step as DormStep, view, boxLine, outfit: readOutfit(record.outfit) }
 }
 
 export async function openDormSave(mode: 'game' | 'dev' = 'game') {

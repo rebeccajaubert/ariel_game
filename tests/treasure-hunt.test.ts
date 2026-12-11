@@ -13,7 +13,7 @@ it('accepts French articles and counts distinct words regardless of capitalizati
 it('scores the optional discoveries, a double cake, and a maximum of ten', () => {
   expect(happiness(newDormProgress())).toBe(0)
   expect(happiness({
-    ...newDormProgress(), view: 'reveal', boxUnlocked: true, shortFilmFinished: true,
+    ...newDormProgress(), view: 'reveal', boxUnlocked: true, shortFilmOpened: true,
     differencesFound: Array.from({ length: requiredDifferences }, (_, index) => index),
     inventory: ['ball', 'flashlight', 'joint', 'lighter', 'accessKey', 'cake', 'phone', 'usb'],
   })).toBe(10)
