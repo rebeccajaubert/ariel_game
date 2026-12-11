@@ -2,6 +2,8 @@
 
 Updated December 11, 2026.
 
+- **Game page scroll lock.** The scene stays stationary during play. The inventory and long challenge dialogs keep their own scrolling. Added browser coverage for the page scroll lock and closing the final collection. PR checks and release approval are pending.
+
 - **Colin’s sequence.** The player sees 11 and enters 22 followed by 10. The final hint starts from 11. The bedroom playthrough checks rejection of the old answer and awards the glasses for the new answer. Publication requires green main CI and live verification.
 
 - **Laura’s console.** Removed the visible title and the captions below the flame and victory screens. Fermer stays above the console, and tapping the victory screen still returns to Laura’s testimony. The production build and the Kitchen battle test passed in Chromium and mobile WebKit. Publication requires passing CI on the selected main revision.
