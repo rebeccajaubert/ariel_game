@@ -24,10 +24,19 @@ export function foundItemIds(progress: DormProgress) {
   return itemIds.filter(id => hasFoundItem(progress, id))
 }
 
+export const collectionActivityIds = ['sevenDifferences', 'shortFilm'] as const
+export type CollectionActivityId = typeof collectionActivityIds[number]
+
+export function foundActivityIds(progress: DormProgress) {
+  const found: CollectionActivityId[] = []
+  if ((progress.differencesFound?.length ?? 0) >= requiredDifferences) found.push('sevenDifferences')
+  if (progress.shortFilmOpened) found.push('shortFilm')
+  return found
+}
+
 export function happiness(progress: DormProgress) {
   return (['ball', 'flashlight', 'lighter', 'joint', 'accessKey', 'lockbox'] as const)
     .filter(id => hasFoundItem(progress, id)).length
     + 2 * Number(hasFoundItem(progress, 'cake'))
-    + Number((progress.differencesFound?.length ?? 0) >= requiredDifferences)
-    + Number(progress.shortFilmFinished === true)
+    + foundActivityIds(progress).length
 }

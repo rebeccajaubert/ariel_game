@@ -216,7 +216,7 @@ export function createHuntChallenges(
         menu.hidden = true
         flames.hidden = false
         status.textContent = 'Pyroli utilise Lance-Flammes !'
-        await new Promise(resolve => window.setTimeout(resolve, 650))
+        await new Promise(resolve => window.setTimeout(resolve, 1650))
         if (!view.open) return
         flames.hidden = true
         victory.hidden = false

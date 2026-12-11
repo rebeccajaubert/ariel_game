@@ -25,7 +25,7 @@ import shortFilmAudio from '../visuals/dorm-room/laptop/court-metrage.mp3?url'
 import { afterDormViews, corridorDialogue, hallLetterAnswer, hallLetterLines, hallRecap, partyLines, tunnelDialogue, gaveCakeToFlo, sceneConversation, sceneConversations, sceneConversationIds, type SceneConversationId } from './content/after-dorm'
 import { afterDormArt, hallMailboxArt, partyRebecca, rebeccaBack } from './game/after-dorm-art'
 import { createHuntChallenges } from './game/hunt-challenges'
-import { foundItemIds, happiness, normalizeAnswer } from './game/treasure-hunt'
+import { collectionActivityIds, foundActivityIds, foundItemIds, happiness, normalizeAnswer, type CollectionActivityId } from './game/treasure-hunt'
 import { dormBox, dormDialogue, dormLockSound, dormSignal, dormTutorial } from './content/dorm-room'
 import { topArtwork } from './content/wardrobe'
 import { dormHintTopics } from './game/dorm-hints'
@@ -47,7 +47,14 @@ const challengeRewards: Partial<Record<SceneConversationId, readonly ItemId[]>> 
   barPlayer: ['glasses'],
 }
 const partyRewards = ['phone', 'usb'] as const
-const itemLocations = {
+type CollectionId = ItemId | CollectionActivityId
+const collectionIds = [...itemIds, ...collectionActivityIds]
+const collectionActivities = {
+  sevenDifferences: { name: 'Jeu des 7 différences' },
+  shortFilm: { name: 'Court-métrage' },
+}
+const collectionEntries = { ...items, ...collectionActivities }
+const collectionLocations = {
   cake: { image: afterDormArt.kitchen.backdrop, x: 29, y: 53, hint: 'Dans la cuisine, Erwan te donne une part quand tu finis sa salade.' },
   accessKey: { image: afterDormArt.recordingStudio.backdrop, x: 85, y: 49, hint: 'Au studio, Amin te rend la clé rouillée après ton freestyle.' },
   glasses: { image: afterDormArt.campusBar.backdrop, x: 24, y: 66, hint: 'Au Campus-bar, résous l’énigme de Colin, à gauche de l’entrée.' },
@@ -58,7 +65,9 @@ const itemLocations = {
   joint: { image: rugArt, x: 76, y: 44, hint: 'Dans la chambre, soulève le coin du tapis puis ramasse le joint.' },
   flashlight: { image: bottomArt, x: 61, y: 90, hint: 'Dans le tiroir du bas du bureau.' },
   lockbox: { image: openDrawerArt, x: 61, y: 74, hint: 'Dans le tiroir du haut du bureau.' },
-} satisfies Record<ItemId, { image: string; x: number; y: number; hint: string }>
+  sevenDifferences: { image: deskArt, x: 81, y: 66, hint: 'Ouvre le jeu de société sur le bureau et trouve les sept différences.' },
+  shortFilm: { image: laptopDocsArt, x: 36.5, y: 31, hint: 'Sur l’ordinateur de la chambre, ouvre Documents puis Court-métrage.' },
+} satisfies Record<CollectionId, { image: string; x: number; y: number; hint: string }>
 
 const saveNotice = document.createElement('p')
 saveNotice.className = 'room-save-notice'
@@ -291,13 +300,9 @@ async function startDormRoom() {
   })
   const shortFilm = new Audio(shortFilmAudio)
   shortFilm.preload = 'none'
-  shortFilm.addEventListener('ended', () => {
-    if (progress.view === 'laptopDocs' && !progress.shortFilmFinished) {
-      void commit({ ...progress, shortFilmFinished: true })
-    }
-  })
   let recordingThought = ''
   const playShortFilm = hotspot('laptop-recording', 'Court-métrage', async () => {
+    if (!progress.shortFilmOpened) void commit({ ...progress, shortFilmOpened: true })
     shortFilm.currentTime = 0
     try {
       await shortFilm.play()
@@ -566,6 +571,7 @@ async function startDormRoom() {
     mailSolution.focus()
   })
   const readLetter = button('Lire la lettre', () => {
+    if (!progress.hallLetterOpened) void commit({ ...progress, hallLetterOpened: true })
     mailArt.src = hallMailboxArt.letter
     mailArt.alt = ''
     fragments.hidden = false
@@ -613,14 +619,14 @@ async function startDormRoom() {
   const closeCollection = button('Fermer', () => collection.close())
   collection.append(collectionTitle, collectionSummary, collectionList, collectionDetail, closeCollection)
 
-  function showCollectionLocation(id: ItemId, trigger: HTMLButtonElement) {
-    const location = itemLocations[id]
+  function showCollectionLocation(id: CollectionId, trigger: HTMLButtonElement) {
+    const location = collectionLocations[id]
     const figure = document.createElement('figure')
     const picture = document.createElement('div')
     picture.className = 'hunt-collection-picture'
     const image = new Image()
     image.src = location.image
-    image.alt = `Emplacement de l’objet « ${items[id].name} »`
+    image.alt = `Emplacement de l’objet « ${collectionEntries[id].name} »`
     const marker = document.createElement('span')
     marker.className = 'hunt-collection-marker'
     marker.setAttribute('aria-hidden', 'true')
@@ -636,31 +642,31 @@ async function startDormRoom() {
       collectionSummary.hidden = collectionList.hidden = false
       trigger.focus()
     })
-    collectionTitle.textContent = items[id].name
+    collectionTitle.textContent = collectionEntries[id].name
     collectionSummary.hidden = collectionList.hidden = true
     collectionDetail.replaceChildren(figure, back)
     back.focus()
   }
 
-  function openCollection(found: readonly ItemId[]) {
+  function openCollection(found: readonly CollectionId[]) {
     collectionDetail.replaceChildren()
     collectionTitle.textContent = 'Objets trouvés'
     collectionSummary.hidden = collectionList.hidden = false
-    collectionSummary.textContent = found.length === itemIds.length
+    collectionSummary.textContent = found.length === collectionIds.length
       ? 'Tous les objets ont été trouvés !'
-      : `${found.length} / ${itemIds.length}`
-    collectionList.replaceChildren(...itemIds.map(id => {
+      : `${found.length} / ${collectionIds.length}`
+    collectionList.replaceChildren(...collectionIds.map(id => {
       const row = document.createElement('li')
       const name = document.createElement('span')
       const status = document.createElement('span')
-      name.textContent = items[id].name
+      name.textContent = collectionEntries[id].name
       const foundItem = found.includes(id)
       status.textContent = foundItem ? 'Trouvé' : 'Manquant'
       const actions = document.createElement('div')
       actions.append(status)
       if (!foundItem) {
         const locationButton = button('Voir où', () => showCollectionLocation(id, locationButton))
-        locationButton.setAttribute('aria-label', `Voir où trouver : ${items[id].name}`)
+        locationButton.setAttribute('aria-label', `Voir où trouver : ${collectionEntries[id].name}`)
         actions.append(locationButton)
       }
       row.append(name, actions)
@@ -676,8 +682,8 @@ async function startDormRoom() {
         if (await goToScene('reveal')) focusConversation()
       }))
     } else if (view === 'reveal' && canLeave) {
-      const found = foundItemIds(progress)
-      const collectionButton = button(`Objets trouvés ${found.length} / ${itemIds.length}`, () => openCollection(found))
+      const found = [...foundItemIds(progress), ...foundActivityIds(progress)]
+      const collectionButton = button(`Objets trouvés ${found.length} / ${collectionIds.length}`, () => openCollection(found))
       collectionButton.setAttribute('aria-haspopup', 'dialog')
       const result = document.createElement('strong')
       result.textContent = `Bonheur d’Ariel : ${happiness(progress)} sur 10`
@@ -960,13 +966,14 @@ async function startDormRoom() {
       bedFrames: 'J’adore ces photos',
     }
     const showHallRecap = view === 'hallway' && canLeave && !nextSceneBeat
-    const line = showHallRecap ? hallRecap[progress.hallRecapContinued ? 1 : 0] : corridorBeat ? corridorBeat.line : tunnelBeat ? tunnelBeat.line : partyLine ? partyLine.line : location ? sceneBeat?.line ?? ''
+    const showMailboxRecap = progress.hallRecapContinued && !progress.hallLetterOpened
+    const line = showHallRecap ? hallRecap[showMailboxRecap ? 1 : 0] : corridorBeat ? corridorBeat.line : tunnelBeat ? tunnelBeat.line : partyLine ? partyLine.line : location ? sceneBeat?.line ?? ''
       : view in inspectionLines ? inspectionLines[view as keyof typeof inspectionLines]
       : view === 'box' ? progress.boxUnlocked ? dormSignal.boxLine : dormBox.dialogue[boxLine]
       : step === 'foundBox' && collected ? dormBox.roomReminder : beat.line
     const nextBoxLine = view === 'box' && !progress.boxUnlocked && boxLine + 1 < dormBox.dialogue.length
     let update: Partial<DormProgress> | undefined
-    if (showHallRecap && !progress.hallRecapContinued) {
+    if (showHallRecap && !progress.hallRecapContinued && !progress.hallLetterOpened) {
       update = { hallRecapContinued: true }
     } else if (active && nextSceneBeat) {
       update = { sceneDialogue: { character: active.character, beat: nextSceneBeat.id } }
