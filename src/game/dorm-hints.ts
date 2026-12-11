@@ -8,6 +8,21 @@ interface HintTopic {
 }
 
 export function dormHintTopics(progress: DormProgress): HintTopic[] {
+  if (progress.view === 'undergroundTunnels') {
+    if (progress.tunnelBeat === 'bribe') {
+      return [{ label: 'Convaincre Flo', clues: [
+        'Flo veut te faire faire demi-tour. Qu’est-ce qui pourrait le faire changer d’avis ?',
+        'Pense à ce qu’Erwan t’a donné à la cuisine.',
+        'Ouvre l’inventaire, sélectionne la part de gâteau et choisis « Donner le gâteau à Flo ».',
+      ] }]
+    }
+    return [{ label: 'Poursuivre dans les tunnels', clues: [
+      progress.tunnelBeat === 'unconscious'
+        ? 'Touche « Reprendre connaissance » pour continuer.'
+        : 'Touche la bulle d’Ariel ou de Flo pour faire avancer la scène.',
+    ] }]
+  }
+
   const topics: HintTopic[] = []
   if (progress.view === 'sevenDifferences') {
     const found = progress.differencesFound ?? []
@@ -54,7 +69,7 @@ export function dormHintTopics(progress: DormProgress): HintTopic[] {
       ? { label: 'Le ballon', clues: [
         'Tout se joue peut-être dans ce qui lui manque.',
         'Essaie de lui redonner son volume.',
-        'Choisis « Essayer de le regonfler », autorise le micro, puis souffle dedans.',
+        'Choisis « Essayer de le regonfler », puis souffle dedans. Si le micro est indisponible, gonfle-le à la main.',
       ] }
       : { label: 'Le deuxième symbole', clues: [
         'Ce cercle ressemble à quelque chose qu’on peut faire rouler.',

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { dormDialogue, type DormStep } from '../../src/content/dorm-room'
 
 async function tapThought(page: Page, line: string | RegExp) {
   const thought = page.getByText(line)
@@ -88,7 +89,7 @@ test('shows the lock effect and advances Ariel’s thought when the bubble is ta
   const wardrobe = page.getByRole('button', { name: 'Ouvrir l’armoire' })
   const menu = page.getByRole('dialog', { name: 'Armoire' })
   const confirm = menu.getByRole('button', { name: 'Porter cette tenue' })
-  const shirt = menu.getByRole('button', { name: 'T-shirt blanc' })
+  const shirt = menu.getByRole('button', { name: 'T-shirt L’ART', exact: true })
   const jacket = menu.getByRole('button', { name: 'Veste Skita' })
 
   await wardrobe.click()
@@ -102,7 +103,7 @@ test('shows the lock effect and advances Ariel’s thought when the bubble is ta
   await confirm.click()
   await expect(menu).toBeHidden()
   await expect(page.getByRole('main', { name: 'Chambre' })).toBeVisible()
-  await expect(page).toHaveURL(new URL('/gift-escape-game/', page.url()).href)
+  await expect(page).toHaveURL(/\/ariel_game\/$/)
   await expect(page.getByText('CLIC !', { exact: true })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Clic. Ça vient de la porte du couloir.' })).toHaveCount(1)
   await expect(page.getByText('Hein ? Qu’est-ce qui se passe avec ma porte ?')).toBeVisible()
@@ -142,7 +143,7 @@ test('resumes the confirmed outfit and progress after closing the page', async (
   await emptyInventory.getByRole('button', { name: 'Fermer' }).click()
   await page.getByRole('button', { name: 'Ouvrir l’armoire' }).click()
   const wardrobe = page.getByRole('dialog', { name: 'Armoire' })
-  for (const name of ['Veste Skita', 'Jean', 'Baskets']) {
+  for (const name of ['T-shirt L’ART', 'Jean', 'Baskets']) {
     await wardrobe.getByRole('button', { name, exact: true }).click()
   }
   await wardrobe.getByRole('button', { name: 'Porter cette tenue' }).click()
@@ -156,7 +157,7 @@ test('resumes the confirmed outfit and progress after closing the page', async (
   await expect(resumed.getByText(/Qu’est-ce qui se passe avec ma porte/)).toBeVisible()
   await resumed.getByRole('button', { name: 'Ouvrir l’armoire' }).click()
   const restoredWardrobe = resumed.getByRole('dialog', { name: 'Armoire' })
-  for (const name of ['Veste Skita', 'Jean', 'Baskets']) {
+  for (const name of ['T-shirt L’ART', 'Jean', 'Baskets']) {
     await expect(restoredWardrobe.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true')
   }
   await restoredWardrobe.getByRole('button', { name: 'Fermer l’armoire' }).click()
@@ -354,9 +355,14 @@ test('inspects the notebook, saves the flashlight and zooms both frame groups', 
 
 test('finds the heart and ball clues, unlocks the box, and signals Elie', async ({ page }) => {
   await page.addInitScript(() => {
-    if (navigator.mediaDevices) {
-      navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied', 'NotAllowedError') }
-    }
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: {
+        async getUserMedia() {
+          document.body.dataset.microphoneRequests = String(Number(document.body.dataset.microphoneRequests ?? 0) + 1)
+          throw new DOMException('Denied', 'NotAllowedError')
+        },
+      },
+    })
   })
   await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
   await page.getByLabel('Point de départ').selectOption('searching')
@@ -411,8 +417,18 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
   await hint.getByRole('button', { name: 'Fermer' }).click()
   await expect(page.getByText('Comment puis-je le regonfler… ?', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Activer le micro' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Essayer de le regonfler' }).click()
-  await page.getByRole('button', { name: 'Gonfler à la main' }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-microphone-requests', '1')
+  const attempt = page.getByRole('button', { name: 'Essayer de le regonfler' })
+  const manual = page.getByRole('button', { name: 'Gonfler à la main' })
+  for (let count = 0; count < 5; count++) {
+    await attempt.click()
+    await expect(attempt).toBeEnabled()
+    await expect(manual).toBeHidden()
+  }
+  await attempt.click()
+  await expect(manual).toBeVisible()
+  await manual.click()
+  await expect(page.locator('body')).toHaveAttribute('data-microphone-requests', '1')
   await expect(page.getByRole('img', { name: /Ballon gonflé.*7/ })).toBeVisible()
   await expect(page.locator('.room-conversation')).toBeEmpty()
   await back.click()
@@ -458,8 +474,37 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
   await knock.click()
   await expect(page.getByRole('img', { name: 'Corridor', exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Voisin du couloir', exact: true })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Voisin du couloir', exact: true })).toHaveAttribute('src', /character_10_bis/)
+  async function checkCorridorInventory() {
+    await page.getByRole('button', { name: 'Inventaire', exact: true }).click()
+    await expect(bag.getByRole('button', { name: 'Ballon de foot' }).locator('img')).toHaveAttribute('src', /football_with_digit/)
+    await expect(bag.getByRole('button', { name: /Boîte ouverte|Boîte verrouillée/ })).toHaveCount(0)
+    await bag.getByRole('button', { name: 'Fermer' }).click()
+  }
+
+  await checkCorridorInventory()
+  const corridorLine = page.locator('.room-conversation p')
+  const advance = page.getByRole('button', { name: /Réplique suivante/ })
+  await expect(corridorLine).toHaveAttribute('aria-label', 'Elie')
+  await expect(corridorLine).toContainText('J’ai entendu ton signal.')
+  await expect(page.locator('.room-conversation .dialogue-portrait img')).toHaveAttribute('src', /character_10-/)
+  await advance.click()
+  await expect(corridorLine).toHaveAttribute('aria-label', 'Ariel')
+  await expect(corridorLine).toHaveText('J’étais enfermé et mon téléphone a disparu !')
   await page.reload()
   await expect(page.getByRole('img', { name: 'Corridor', exact: true })).toBeVisible()
+  await expect(corridorLine).toHaveText('J’étais enfermé et mon téléphone a disparu !')
+  await checkCorridorInventory()
+  await advance.click()
+  await expect(corridorLine).toHaveAttribute('aria-label', 'Elie')
+  await expect(corridorLine).toHaveText('C’est trop bizarre, quelqu’un a peut-être vu qui a fait ça.')
+  await advance.click()
+  await expect(corridorLine).toHaveAttribute('aria-label', 'Ariel')
+  await advance.click()
+  await expect(corridorLine).toHaveText('J’ai entendu rire devant ta porte. Va voir au hall, tout le monde y traîne.')
+  await expect(advance).toHaveCount(0)
+  await page.reload()
+  await expect(corridorLine).toHaveText('J’ai entendu rire devant ta porte. Va voir au hall, tout le monde y traîne.')
 
   const previous = page.getByRole('button', { name: 'Étape précédente' })
   await previous.click()
@@ -492,22 +537,42 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
   await expect(page.getByText(/Ces symboles gravés doivent m’aider/)).toBeVisible()
 })
 
-test('DEV Suivant previews each scene and resumes in the saved room', async ({ page }) => {
+test('DEV Suivant previews each scene, collects its skipped items, and resumes in the saved room', async ({ page }) => {
   await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
   const nextScene = page.getByRole('button', { name: 'Suivant', exact: true })
   const cast = page.locator('.room-cast').getByRole('img')
   const scenes = [
-    { name: 'Corridor', characters: ['Voisin du couloir'] },
-    { name: 'Hallway', characters: ['Personnage 6', 'Personnage 12', 'Personnage 13'] },
-    { name: 'Cuisine', characters: ['Personnage 4'] },
-    { name: 'Campus-bar', characters: ['Personnage 1'] },
-    { name: 'Studio d’enregistrement', characters: ['Personnage 2'] },
+    { name: 'Corridor', characters: ['Voisin du couloir'], pickups: ['Ballon de foot', 'Lampe torche', 'Joint roulé', 'Briquet'] },
+    { name: 'Hall', characters: ['Amaury', 'Aurel', 'Adri'] },
+    { name: 'Cuisine', characters: ['Erwan', 'Laura'] },
+    { name: 'Campus-bar', characters: ['Salva', 'Colin'], pickups: ['Gâteau au chocolat'] },
+    { name: 'Studio d’enregistrement', characters: ['Amin'], pickups: ['Lunettes aux verres foncés'] },
+    { name: 'Tunnels', characters: ['Flo'], pickups: ['Clé rouillée'] },
+    { name: 'Fête surprise', characters: ['Elie', 'Amaury', 'Aurel', 'Amin', 'Salva', 'Erwan', 'Laura', 'Adri', 'Violaine', 'Personne en capuche', 'Mériadec', 'Colin'] },
   ]
 
-  for (const { name, characters } of scenes) {
+  const collected: string[] = []
+  async function checkInventory() {
+    await page.getByRole('button', { name: 'Inventaire', exact: true }).click()
+    const inventory = page.getByRole('dialog', { name: 'Inventaire' })
+    await expect(inventory.locator('.inventory-items button')).toHaveCount(collected.length)
+    for (const item of collected) {
+      await expect(inventory.getByRole('button', { name: item, exact: true })).toBeVisible()
+    }
+    await inventory.getByRole('button', { name: 'Fermer', exact: true }).click()
+  }
+
+  for (const { name, characters, pickups = [] } of scenes) {
     await nextScene.click()
     const backdrop = page.getByRole('img', { name, exact: true })
     await expect(backdrop).toBeVisible()
+    collected.push(...pickups)
+    await checkInventory()
+    if (name === 'Tunnels') {
+      await expect(cast).toHaveCount(0)
+      await page.getByRole('button', { name: /Ariel.*dans ce labyrinthe.*Réplique suivante/ }).click()
+      await expect(page.locator('.room-conversation p')).toHaveAttribute('aria-label', 'Flo')
+    }
     await expect(cast).toHaveCount(characters.length)
     for (const [index, character] of characters.entries()) {
       await expect(cast.nth(index)).toHaveAccessibleName(character)
@@ -539,15 +604,42 @@ test('DEV Suivant previews each scene and resumes in the saved room', async ({ p
       expect(bounds.y).toBeGreaterThan(castBounds.y)
       expect(bounds.y + bounds.height).toBeLessThan(castBounds.y + castBounds.height)
     }
-    await expect(page.locator('.room-conversation')).toBeEmpty()
-    if (name === 'Hallway') {
+    if (name === 'Corridor') {
+      await expect(page.locator('.room-conversation')).toContainText('J’ai entendu ton signal.')
+      await page.getByRole('button', { name: /Elie.*Réplique suivante/ }).click()
+      await expect(page.locator('.room-conversation p')).toHaveAttribute('aria-label', 'Ariel')
+    } else if (name !== 'Tunnels' && name !== 'Fête surprise') {
+      await expect(page.locator('.room-conversation')).toBeEmpty()
+    }
+    if (name === 'Hall') {
+      await expect(cast.and(page.getByRole('img', { name: 'Aurel', exact: true }))).toHaveAttribute('src', /aurel-seated-.*\.webp$/)
+      await expect(cast.and(page.getByRole('img', { name: 'Adri', exact: true }))).toHaveAttribute('src', /adri-seated-.*\.webp$/)
       await page.reload()
       await expect(backdrop).toBeVisible()
       await expect(nextScene).toBeEnabled()
     }
+    if (name === 'Cuisine') {
+      await expect(cast.and(page.getByRole('img', { name: 'Laura', exact: true }))).toHaveAttribute('src', /laura-seated-.*\.webp$/)
+    }
+    if (name === 'Fête surprise') {
+      await expect(cast.and(page.getByRole('img', { name: 'Erwan', exact: true }))).toHaveAttribute('src', /character_11-/)
+      await expect(cast.and(page.getByRole('img', { name: 'Violaine', exact: true }))).toHaveAttribute('src', /character_5-/)
+      await expect(cast.and(page.getByRole('img', { name: 'Aurel', exact: true }))).toHaveAttribute('src', /character_13-/)
+      await expect(cast.and(page.getByRole('img', { name: 'Adri', exact: true }))).toHaveAttribute('src', /character_12-/)
+    }
   }
+  await nextScene.click()
   await expect(nextScene).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Étape précédente', exact: true })).toBeEnabled()
+  collected.push('Téléphone', 'Clé USB')
+  await page.reload()
+  await checkInventory()
   const previous = page.getByRole('button', { name: 'Étape précédente' })
+  await previous.click()
+  await expect(page.getByRole('img', { name: 'Tunnels', exact: true })).toBeVisible()
+  await nextScene.click()
+  await expect(nextScene).toBeDisabled()
+  await checkInventory()
   for (const { name } of scenes.slice(0, -1).reverse()) {
     await previous.click()
     await expect(page.getByRole('img', { name, exact: true })).toBeVisible()
@@ -558,7 +650,7 @@ test('DEV Suivant previews each scene and resumes in the saved room', async ({ p
   await expect(page.getByRole('button', { name: 'Ouvrir l’armoire' })).toBeVisible()
 })
 
-test('listens only after choosing to inflate and reveals the digit after a breath', async ({ page }) => {
+test('requests the microphone at startup and listens for a breath only when inflating', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'mediaDevices', {
       value: {
@@ -586,6 +678,8 @@ test('listens only after choosing to inflate and reveals the digit after a breat
     Object.defineProperty(window, 'AudioContext', { value: TestAudioContext })
   })
   await page.goto('http://127.0.0.1:4174/gift-escape-game/?dev=1')
+  const body = page.locator('body')
+  await expect(body).toHaveAttribute('data-microphone', 'stopped')
   await page.getByLabel('Point de départ').selectOption('searching')
   await page.getByRole('button', { name: 'Démarrer ici' }).click()
   await page.getByText('Mode DEV · Partie de test', { exact: true }).click()
@@ -593,13 +687,15 @@ test('listens only after choosing to inflate and reveals the digit after a breat
   await page.getByRole('button', { name: 'Oui', exact: true }).click()
 
   const attempt = page.getByRole('button', { name: 'Essayer de le regonfler' })
-  const body = page.locator('body')
   const deflated = page.getByRole('img', { name: 'Ballon dégonflé.' })
   await expect(attempt).toBeEnabled()
-  expect(await body.getAttribute('data-microphone')).toBeNull()
+  await expect(body).toHaveAttribute('data-microphone', 'stopped')
   await attempt.click()
   await expect(body).toHaveAttribute('data-microphone', 'listening')
   await expect(attempt).toBeDisabled()
+  await expect(attempt).toHaveCSS('outline-color', 'rgb(201, 35, 50)')
+  await expect(attempt).toHaveCSS('outline-width', '3px')
+  await expect(page.locator('.puzzle-controls [role="status"]')).toBeEmpty()
   await expect(deflated).toBeVisible()
   await page.evaluate(() => { document.body.dataset.breath = 'detected' })
   await expect(page.getByRole('img', { name: /Ballon gonflé.*7/ })).toBeVisible()
@@ -823,4 +919,900 @@ test('opens visible desk objects from the drawer close-ups', async ({ page }) =>
     await expect(background).toHaveAttribute('src', objectArt)
     await back.click()
   }
+})
+
+async function seedHuntCheckpoint(page: Page, view: 'corridor' | 'hallway' | 'kitchen' | 'recordingStudio', completedHall = true) {
+  await page.goto('/gift-escape-game/')
+  await expect(page.getByRole('button', { name: 'Ouvrir l’armoire' })).toBeVisible()
+  await page.evaluate(({ view, completedHall }) => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('docteur-offenstat', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const db = request.result
+      const transaction = db.transaction('saves', 'readwrite')
+      transaction.objectStore('saves').put({
+        revision: 1,
+        snapshot: {
+          version: 1, step: 'foundBox', view, boxUnlocked: true,
+          inventory: ['lockbox'], outfit: { top: 't-shirt', bottom: 'jeans', shoes: 'trainers' },
+          ...(view === 'hallway' && completedHall && {
+            challenges: ['amaury', 'aurel', 'adri'],
+            completedConversations: ['amaury', 'aurel', 'adri'],
+            sceneDialogue: { character: 'adri', beat: 'reply' },
+          }),
+          ...(view === 'kitchen' && {
+            challenges: ['erwan'],
+            battleAttack: true,
+            saladLayersPlaced: 3,
+            completedConversations: ['erwan'],
+            sceneDialogue: { character: 'erwan', beat: 'reply' },
+          }),
+        },
+      }, 'dorm-room')
+      transaction.onabort = () => reject(transaction.error)
+      transaction.oncomplete = () => {
+        db.close()
+        resolve()
+      }
+    }
+  }), { view, completedHall })
+  await page.reload()
+
+}
+
+async function escapeBedroom(page: Page) {
+  await page.goto('/gift-escape-game/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Ouvrir l’armoire').click()
+  for (const piece of ['Veste Skita', 'Jean', 'Baskets']) await button(piece).click()
+  await button('Porter cette tenue').click()
+  const next = page.getByRole('button', { name: /Réplique suivante/ })
+  let step: DormStep = 'heardClick'
+  while (step !== 'searching') {
+    const beat: { line: string; next?: DormStep } = dormDialogue[step]
+    await expect(page.getByRole('button', { name: 'Ariel. ' + beat.line + ' Réplique suivante.', exact: true })).toBeVisible()
+    if (!beat.next) throw new Error('La fouille est inaccessible depuis ' + step)
+    await next.click()
+    step = beat.next
+  }
+  await button('Fouiller les tiroirs').click()
+  await button('Haut').click()
+  await button('Examiner la boîte').click()
+  await button('Retour à la chambre').click()
+  await button('Inventaire').click()
+  await button('Boîte verrouillée').click()
+  await page.getByRole('textbox', { name: 'Combinaison de la boîte' }).fill('674')
+  await page.getByRole('textbox', { name: 'Combinaison de la boîte' }).press('Enter')
+  await expect(page.getByText(/il faut onze coups/)).toBeVisible()
+  await button('Retour à la chambre').click()
+  await button('Examiner le radiateur').click()
+  for (let count = 0; count < 11; count++) await button('Taper sur le radiateur').click()
+}
+
+test('fits the mailbox and letter controls on a short phone screen without scrolling', async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 320, height: 480 })
+  await seedHuntCheckpoint(page, 'hallway', false)
+  const mailbox = page.getByRole('dialog', { name: 'Boîte aux lettres d’Ariel' })
+  const press = (control: typeof mailbox) => isMobile ? control.tap() : control.click()
+  await press(page.getByRole('button', { name: 'Boîtes aux lettres bleues' }))
+  const openLetter = mailbox.getByRole('button', { name: 'Lire la lettre' })
+  const answer = mailbox.getByRole('textbox', { name: 'Message déchiffré' })
+  const verify = mailbox.getByRole('button', { name: 'Vérifier' })
+  const expectFullyInDialog = async (control: typeof mailbox) => {
+    await expect(control).toBeInViewport({ ratio: 1 })
+    expect(await control.evaluate(element => {
+      const dialog = element.closest('dialog')!
+      const control = element.getBoundingClientRect()
+      const frame = dialog.getBoundingClientRect()
+      return dialog.scrollTop === 0 && control.top >= frame.top && control.bottom <= frame.bottom
+    })).toBe(true)
+  }
+
+  await expectFullyInDialog(openLetter)
+  await press(openLetter)
+  await expectFullyInDialog(answer)
+  await expectFullyInDialog(verify)
+  await expectFullyInDialog(mailbox.getByRole('button', { name: 'Retour au hall' }))
+  await answer.fill("T'as bien perdu ton temps")
+  await press(verify)
+  await expect(mailbox.getByText('T’as bien perdu ton temps', { exact: true })).toBeVisible()
+})
+
+test('keeps the kitchen reachable from an existing completed Hall save without reading the letter', async ({ page, isMobile }) => {
+  await seedHuntCheckpoint(page, 'hallway')
+  const mailboxes = page.getByRole('button', { name: 'Boîtes aux lettres bleues' })
+  const exit = page.getByRole('button', { name: 'Porte grise vers la cuisine' })
+  const press = (control: typeof exit) => isMobile ? control.tap() : control.click()
+  await expect(mailboxes).toBeVisible()
+  await press(exit)
+  await press(page.getByRole('dialog', { name: 'Aller à la cuisine ?' }).getByRole('button', { name: 'Oui', exact: true }))
+  const kitchen = page.getByRole('img', { name: 'Cuisine', exact: true })
+  await expect(kitchen).toBeVisible()
+  await page.reload()
+  await expect(kitchen).toBeVisible()
+})
+
+test('opens the gray door before any Hall testimony', async ({ page, isMobile }) => {
+  await seedHuntCheckpoint(page, 'hallway', false)
+  const exit = page.getByRole('button', { name: 'Porte grise vers la cuisine' })
+  const press = (control: typeof exit) => isMobile ? control.tap() : control.click()
+  await expect(page.locator('.room-conversation button')).toBeHidden()
+  await press(exit)
+  const confirmation = page.getByRole('dialog', { name: 'Aller à la cuisine ?' })
+  await press(confirmation.getByRole('button', { name: 'Non', exact: true }))
+  await expect(page.getByRole('img', { name: 'Hall', exact: true })).toBeVisible()
+  await press(exit)
+  await press(confirmation.getByRole('button', { name: 'Oui', exact: true }))
+  await expect(page.getByRole('img', { name: 'Cuisine', exact: true })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('img', { name: 'Cuisine', exact: true })).toBeVisible()
+})
+
+test('keeps Erwan’s testimony and Laura’s challenge available in an older Kitchen save', async ({ page, isMobile }) => {
+  await seedHuntCheckpoint(page, 'kitchen')
+  const laura = page.getByRole('button', { name: 'Parler à Laura', exact: true })
+  const press = (control: typeof laura) => isMobile ? control.tap() : control.click()
+  await expect(page.locator('.room-conversation')).toContainText('Et si on m’avait volé ma musique plutôt que ma thèse ?')
+  await press(page.getByRole('button', { name: 'Inventaire', exact: true }))
+  await expect(page.getByRole('button', { name: 'Gâteau au chocolat', exact: true })).toBeVisible()
+  await press(page.getByRole('button', { name: 'Fermer', exact: true }))
+  await press(laura)
+  const battle = page.getByRole('dialog', { name: 'La console de Laura' })
+  const dialogue = page.locator('.room-conversation')
+  const bubble = dialogue.getByRole('button')
+  await expect(dialogue).toContainText('Laura, tu sais où est mon téléphone ?')
+  await expect(battle).toBeHidden()
+  await press(bubble)
+  await expect(dialogue).toContainText('Ça fait trois jours que je bloque sur ce combat.')
+  await page.reload()
+  await expect(dialogue).toContainText('Ça fait trois jours que je bloque sur ce combat.')
+  await press(bubble)
+  await expect(dialogue.getByLabel('Laura', { exact: true })).toContainText('Rattatac arrête pas de m’attaquer')
+  await expect(battle).toBeHidden()
+  await press(bubble)
+  await press(bubble)
+  await expect(bubble).toHaveAccessibleName(/Prendre la console/)
+  await press(bubble)
+  const opening = battle.getByRole('img', { name: 'Pyroli face à Rattatac' })
+  const moves = battle.locator('.hunt-battle-menu')
+  await expect(opening).toBeVisible()
+  await expect(opening).toHaveAttribute('src', /console-combat-.*\.webp$/)
+  await expect(moves).toBeHidden()
+  await expect.poll(() => opening.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  expect(await opening.evaluate(image => Math.abs(image.getBoundingClientRect().height - image.parentElement!.clientHeight))).toBeLessThan(1)
+  const frame = await opening.boundingBox()
+  if (!frame) throw new Error('Image du combat introuvable')
+  const attackPoint = [frame.x + frame.width * .69, frame.y + frame.height * .82] as const
+  await (isMobile ? page.touchscreen.tap(...attackPoint) : page.mouse.click(...attackPoint))
+  await expect(battle.getByRole('button', { name: 'Vive-Attaque' })).toBeVisible()
+  await expect(opening).toBeHidden()
+  await press(battle.getByRole('button', { name: 'Fermer', exact: true }))
+  await expect(bubble).toBeFocused()
+  await press(bubble)
+  await expect(opening).toBeVisible()
+  await expect(moves).toBeHidden()
+  await press(battle.getByRole('button', { name: 'Attaque', exact: true }))
+  await expect(opening).toBeHidden()
+  const movesArt = moves.locator('img')
+  await expect(movesArt).toBeVisible()
+  await expect(movesArt).toHaveAttribute('src', /console-attaques-.*\.webp$/)
+  await expect.poll(() => movesArt.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await expect(moves.getByRole('button')).toHaveCount(4)
+  const pressMove = async (x: number, y: number) => {
+    const menuFrame = await movesArt.boundingBox()
+    if (!menuFrame) throw new Error('Image des attaques introuvable')
+    const point = [menuFrame.x + menuFrame.width * x, menuFrame.y + menuFrame.height * y] as const
+    await (isMobile ? page.touchscreen.tap(...point) : page.mouse.click(...point))
+  }
+  await pressMove(.19, .64)
+  const thought = battle.locator('.dialogue')
+  await expect(thought.getByLabel('Ariel', { exact: true })).toHaveText('Je devrais utiliser directement la meilleure attaque pour aller plus vite.')
+  await expect(thought.locator('.dialogue-portrait img').first()).toHaveAttribute('src', /main_character-.*\.webp$/)
+  await pressMove(.51, .38)
+  await expect(moves).toBeVisible()
+  await pressMove(.51, .64)
+  await expect(moves).toBeVisible()
+  await pressMove(.19, .38)
+  await expect(moves).toBeHidden()
+  await expect(thought).toBeHidden()
+  const flames = battle.getByRole('img', { name: 'Pyroli lance des flammes sur Rattatac' })
+  await expect(flames).toBeVisible()
+  await expect(flames).toHaveAttribute('src', /console-lance-flamme-.*\.webp$/)
+  const victory = battle.getByRole('img', { name: 'Pyroli a gagné. Rattatac a quitté le terrain.' })
+  await expect(victory).toBeVisible()
+  await expect(victory).toHaveAttribute('src', /console-victoire-.*\.webp$/)
+  await page.waitForTimeout(1250)
+  await expect(victory).toBeVisible()
+  const victoryFrame = await victory.boundingBox()
+  if (!victoryFrame) throw new Error('Image de victoire introuvable')
+  const victoryPoint = [victoryFrame.x + victoryFrame.width / 2, victoryFrame.y + victoryFrame.height / 2] as const
+  await (isMobile ? page.touchscreen.tap(...victoryPoint) : page.mouse.click(...victoryPoint))
+  await expect(battle).toBeHidden()
+  const lauraLine = dialogue.getByLabel('Laura', { exact: true })
+  await expect(lauraLine).toHaveText('J’ai vu une personne en capuche.')
+  expect(await lauraLine.evaluate(line => line.scrollHeight)).toBeLessThanOrEqual(await lauraLine.evaluate(line => line.clientHeight))
+  await press(bubble)
+  await expect(lauraLine).toHaveText('Elle courait vers le bar.')
+  await page.reload()
+  await expect(lauraLine).toHaveText('Elle courait vers le bar.')
+  await expect(page.getByRole('button', { name: 'Ouvrir la porte de la cuisine', exact: true })).toBeVisible()
+  const backdrop = page.getByRole('img', { name: 'Cuisine', exact: true })
+  await expect.poll(() => backdrop.evaluate((image: HTMLImageElement) => image.naturalWidth / image.naturalHeight)).toBe(9 / 16)
+  const bounds = await backdrop.boundingBox()
+  if (!bounds) throw new Error('Décor de la cuisine introuvable')
+  const pressBackdrop = (x: number, y: number) => {
+    const point = [bounds.x + x * bounds.width, bounds.y + y * bounds.height] as const
+    return isMobile ? page.touchscreen.tap(...point) : page.mouse.click(...point)
+  }
+  const departure = page.getByRole('dialog', { name: 'Aller au Campus-bar ?' })
+  await pressBackdrop(.57, .42)
+  await expect(departure).toBeHidden()
+  await pressBackdrop(.465, .45)
+  await expect(departure).toBeVisible()
+  await press(departure.getByRole('button', { name: 'Oui', exact: true }))
+  await expect(page.getByRole('img', { name: 'Campus-bar', exact: true })).toBeVisible()
+})
+
+for (const fromBedroom of [false, true]) {
+  const start = fromBedroom ? 'from the bedroom' : 'from a legacy Corridor save'
+  test('finishes the treasure hunt offline ' + start, async ({ page, context, browserName, isMobile }) => {
+    test.setTimeout(90_000)
+    if (fromBedroom) await escapeBedroom(page)
+    else await seedHuntCheckpoint(page, 'corridor')
+
+    const line = page.locator('.room-conversation p')
+    const bubble = page.locator('.room-conversation button')
+    const exit = page.locator('.room-scene-exit')
+    const press = (control: typeof exit) => isMobile ? control.tap() : control.click()
+    const talk = (name: string) => press(page.getByRole('button', { name: `Parler à ${name}`, exact: true }))
+
+    const stairs = page.getByRole('button', { name: 'Escaliers', exact: true })
+    const hallConfirmation = page.getByRole('dialog', { name: 'Descendre ?' })
+    const confirmExit = async (label: string, question: string) => {
+      await expect(exit).toHaveAccessibleName(label)
+      await expect(exit).toHaveText('')
+      await press(exit)
+      await press(page.getByRole('dialog', { name: question }).getByRole('button', { name: 'Oui', exact: true }))
+    }
+    await expect(line).toContainText('J’ai entendu ton signal')
+    await expect(stairs).toBeHidden()
+    for (let index = 0; index < 4; index++) await press(bubble)
+    await expect(stairs).toHaveText('')
+    await expect(page.locator('.hunt-route')).toBeHidden()
+    await expect(page.getByRole('img', { name: 'Corridor', exact: true })).toHaveAttribute('src', /corridor-.*\.webp$/)
+    const corridorArt = await page.locator('.room-cast').boundingBox()
+    if (!corridorArt) throw new Error('Corridor introuvable')
+    const tapStairs = (x: number, y: number) => {
+      const screenX = corridorArt.x + corridorArt.width * x
+      const screenY = corridorArt.y + corridorArt.height * y
+      return isMobile ? page.touchscreen.tap(screenX, screenY) : page.mouse.click(screenX, screenY)
+    }
+    await tapStairs(.89, .78)
+    await press(hallConfirmation.getByRole('button', { name: 'Non', exact: true }))
+    await expect(hallConfirmation).toBeHidden()
+    await expect(page.getByRole('img', { name: 'Corridor', exact: true })).toBeVisible()
+    await tapStairs(.79, .95)
+    await press(hallConfirmation.getByRole('button', { name: 'Oui', exact: true }))
+    await expect(page.getByRole('img', { name: 'Hall', exact: true })).toBeVisible()
+    await expect(page.locator('.hunt-route')).toBeHidden()
+    const challenge = page.locator('.hunt-dialog').first()
+    const witnesses = browserName === 'webkit' ? ['Adri', 'Amaury', 'Aurel'] : ['Aurel', 'Adri', 'Amaury']
+    const mailboxes = page.getByRole('button', { name: 'Boîtes aux lettres bleues' })
+    async function pressHall(x: number, y: number) {
+      const hallArt = await page.locator('.room-cast').boundingBox()
+      if (!hallArt) throw new Error('Hall introuvable')
+      const screenX = hallArt.x + hallArt.width * x
+      const screenY = hallArt.y + hallArt.height * y
+      return isMobile ? page.touchscreen.tap(screenX, screenY) : page.mouse.click(screenX, screenY)
+    }
+    const mailbox = page.getByRole('dialog', { name: 'Boîte aux lettres d’Ariel' })
+    await expect(exit).toBeVisible()
+    await pressHall(.39, .56)
+    await expect(mailbox).toBeVisible()
+    await press(mailbox.getByRole('button', { name: 'Lire la lettre' }))
+    await expect(mailbox.getByRole('textbox', { name: 'Message déchiffré' })).toBeVisible()
+    await press(mailbox.getByRole('button', { name: 'Retour au hall' }))
+    await expect(mailboxes).toBeFocused()
+    for (const witness of witnesses) {
+      await expect(mailboxes).toBeVisible()
+      await expect(exit).toBeVisible()
+      await talk(witness)
+      await expect(line).toHaveAttribute('aria-label', 'Ariel')
+      await expect(line).toContainText(witness)
+      await expect(challenge).toBeHidden()
+      await press(bubble)
+      await expect(line).toHaveAttribute('aria-label', witness)
+      if (witness === 'Aurel' || witness === 'Adri') {
+        const portrait = page.locator('.room-conversation .dialogue-portrait img')
+        await expect(portrait).toHaveAttribute('src', witness === 'Aurel' ? /character_13-/ : /character_12-/)
+      }
+      if (witness === 'Adri') {
+        await page.reload()
+        await expect(line).toHaveAttribute('aria-label', 'Adri')
+      }
+      await expect(challenge).toBeHidden()
+      await press(bubble)
+      await expect(line).toHaveAttribute('aria-label', 'Ariel')
+      await expect(bubble).toHaveAccessibleName(/Réplique suivante/)
+      await press(bubble)
+      await expect(line).toHaveAttribute('aria-label', witness)
+      await expect(challenge).toBeHidden()
+      await press(bubble)
+      await expect(line).toHaveAttribute('aria-label', 'Ariel')
+      await expect(bubble).toHaveAccessibleName(/Ouvrir l’énigme/)
+      await press(bubble)
+      await expect(challenge).toBeVisible()
+      if (witness === 'Adri') {
+        await press(challenge.getByRole('button', { name: 'Fermer' }))
+        await expect(challenge).toBeHidden()
+        await expect(bubble).toHaveAccessibleName(/Ouvrir l’énigme/)
+        await press(bubble)
+      }
+      if (witness === 'Amaury') {
+        await press(challenge.getByRole('button', { name: 'Voir les choix' }))
+        await press(challenge.getByRole('button', { name: 'Un aquarium' }))
+        await expect(challenge.getByRole('status')).toContainText('trois détails')
+        await press(challenge.getByRole('button', { name: 'Indice', exact: true }))
+        await expect(challenge.getByRole('status')).toContainText('avant un voyage')
+        await press(challenge.getByRole('button', { name: 'Une carte' }))
+      } else {
+        await challenge.getByLabel('Ta réponse').fill(witness === 'Adri' ? ' C’est un clavier d’ordinateur ! ' : 'un trou')
+        await press(challenge.getByRole('button', { name: 'Répondre' }))
+      }
+      await expect(line).toHaveAttribute('aria-label', witness)
+      const testimony = {
+        Amaury: 'Ça sent le poulet grillé depuis ce matin.',
+        Aurel: 'monter les escaliers à toute vitesse',
+        Adri: 's’arrêter devant les boîtes aux lettres',
+      }
+      if (witness === 'Adri') await page.reload()
+      await expect(line).toContainText(testimony[witness as keyof typeof testimony])
+      await press(bubble)
+      await expect(line).toHaveAttribute('aria-label', 'Ariel')
+      if (witness === 'Aurel' && witnesses.at(-1) !== 'Aurel') {
+        await expect(line).toHaveText('De petite taille ? Ça me dit quelque chose…')
+      }
+    }
+    const recapFits = () => line.evaluate(element => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const text = range.getBoundingClientRect()
+      const area = element.getBoundingClientRect()
+      return text.top >= area.top - 1 && text.bottom <= area.bottom + 1
+    })
+    await expect(line).toHaveText('Ça sent le poulet grillé depuis ce matin. Quelqu’un de petite taille est monté en vitesse.')
+    expect(await recapFits()).toBe(true)
+    await press(bubble)
+    await expect(line).toHaveText('Cette personne s’était arrêtée devant les boîtes aux lettres.')
+    expect(await recapFits()).toBe(true)
+    await expect(bubble).toBeHidden()
+    await page.reload()
+    await expect(line).toHaveText('Cette personne s’était arrêtée devant les boîtes aux lettres.')
+    await expect(page.locator('.hunt-route')).toBeHidden()
+    await expect(exit).toHaveAccessibleName('Porte grise vers la cuisine')
+    const kitchenConfirmation = page.getByRole('dialog', { name: 'Aller à la cuisine ?' })
+    await pressHall(.08, .55)
+    await expect(kitchenConfirmation).toBeHidden()
+    await expect(mailbox).toBeHidden()
+    await pressHall(.39, .56)
+    await expect(mailbox.getByRole('img')).toHaveAttribute('src', /mailbox-.*\.webp$/)
+    await press(mailbox.getByRole('button', { name: 'Lire la lettre' }))
+    await expect(mailbox.locator('img')).toHaveAttribute('src', /mailbox-letter-.*\.webp$/)
+    await expect.poll(() => mailbox.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    const decoded = mailbox.getByText('T’as bien perdu ton temps', { exact: true })
+    const answer = mailbox.getByRole('textbox', { name: 'Message déchiffré' })
+    const verify = mailbox.getByRole('button', { name: 'Vérifier' })
+    await expect(decoded).toBeHidden()
+    await expect(mailbox.locator('.hall-mailbox-strip--upper')).toHaveCount(3)
+    await expect(mailbox.locator('.hall-mailbox-strip--lower')).toHaveCount(3)
+    await expect(mailbox.getByRole('status', { includeHidden: true })).toBeEmpty()
+    const hint = mailbox.getByText('Indice', { exact: true })
+    const hintText = mailbox.getByText(/retourne les deux bandes/)
+    await expect(hint).toBeVisible()
+    await expect(hintText).toBeHidden()
+    await answer.fill('Le téléphone est au hall')
+    await press(verify)
+    await expect(mailbox.getByRole('status')).toHaveText('Message incorrect.')
+    await expect(hintText).toBeHidden()
+    await expect(decoded).toBeHidden()
+    await press(hint)
+    await expect(hintText).toBeVisible()
+    await press(hint)
+    await expect(hintText).toBeHidden()
+    await answer.fill("T'as bien perdu ton temps")
+    await press(verify)
+    await expect(decoded).toBeVisible()
+    await press(mailbox.getByRole('button', { name: 'Retour au hall' }))
+    await expect(mailbox).toBeHidden()
+    await expect(mailboxes).toBeFocused()
+    await pressHall(.39, .56)
+    await expect(mailbox.getByRole('button', { name: 'Lire la lettre' })).toBeVisible()
+    await page.reload()
+    await expect(mailbox).toBeHidden()
+    await expect(mailboxes).toBeVisible()
+    await pressHall(.57, .54)
+    await press(kitchenConfirmation.getByRole('button', { name: 'Oui', exact: true }))
+
+    await talk('Laura')
+    await expect(line).toContainText('où est mon téléphone')
+    await expect(challenge).toBeHidden()
+    await talk('Erwan')
+    await expect(line).toHaveText('Je sais que t’es là depuis ce matin. T’as dû voir quelqu’un passer !')
+    await press(bubble)
+    await expect(line).toHaveText('Peut-être…')
+    await page.reload()
+    await expect(line).toHaveText('Peut-être…')
+    for (const reply of [/dis-moi ce que tu sais/, /si tu manges la salade/, /j’hallucine/, /bon pour ta santé/]) {
+      await press(bubble)
+      await expect(line).toHaveText(reply)
+    }
+    await press(bubble)
+    await expect(challenge).toHaveAccessibleName('La salade d’Erwan')
+    const plate = challenge.getByRole('button', { name: 'Manger une bouchée de salade' })
+    const salad = challenge.locator('.hunt-salad-plate img')
+    await expect.poll(() => salad.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await expect(salad).toHaveCSS('clip-path', 'circle(50% at 50% 50%)')
+    await press(plate)
+    await expect(salad).toHaveCSS('clip-path', 'circle(27% at 50% 50%)')
+    await press(challenge.getByRole('button', { name: 'Fermer' }))
+    await press(bubble)
+    await expect(salad).toHaveCSS('clip-path', 'circle(27% at 50% 50%)')
+    await page.reload()
+    await expect(plate).toBeVisible()
+    await expect(salad).toHaveCSS('clip-path', 'circle(27% at 50% 50%)')
+    for (const portion of [20, 13]) {
+      await press(plate)
+      await expect(salad).toHaveCSS('clip-path', `circle(${portion}% at 50% 50%)`)
+    }
+    await press(plate)
+    await expect(challenge.getByRole('button', { name: 'Assiette vide' })).toBeVisible()
+    await expect(challenge).toBeHidden()
+    await expect(line).toHaveText('Voilà ! Prends aussi une part de gâteau.')
+    const cakePickup = page.getByRole('dialog', { name: 'Gâteau au chocolat ajouté à l’inventaire' })
+    await expect(cakePickup.getByText('Gâteau ajouté à l’inventaire', { exact: true })).toBeVisible()
+    const cakeArt = cakePickup.getByRole('img', { name: 'Gâteau au chocolat' })
+    await expect.poll(() => cakeArt.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await press(cakePickup.getByRole('button', { name: 'Continuer', exact: true }))
+    await expect(cakePickup).toBeHidden()
+    await expect(bubble).toBeFocused()
+    const inventory = page.getByRole('dialog', { name: 'Inventaire' })
+    const checkCake = async () => {
+      await press(page.getByRole('button', { name: 'Inventaire', exact: true }))
+      const cake = inventory.getByRole('button', { name: 'Gâteau au chocolat', exact: true })
+      await expect(cake).toHaveCount(1)
+      await press(cake)
+      await expect(inventory.getByText('La part de gâteau d’Erwan, pour reprendre des forces.')).toBeVisible()
+      await press(inventory.getByRole('button', { name: 'Fermer', exact: true }))
+    }
+    await checkCake()
+    await page.reload()
+    await expect(challenge).toBeHidden()
+    await expect(line).toHaveText('Voilà ! Prends aussi une part de gâteau.')
+    await checkCake()
+    await press(bubble)
+    await expect(line).toHaveText('J’ai vu une personne en capuche, avec des écouteurs.')
+    await expect(line).toHaveAttribute('aria-label', 'Erwan')
+    await press(bubble)
+    await expect(line).toHaveText('On aurait dit qu’elle écoutait de la musique.')
+    await page.reload()
+    await expect(line).toHaveText('On aurait dit qu’elle écoutait de la musique.')
+    await press(bubble)
+    await expect(line).toHaveText('Et si on m’avait volé ma musique plutôt que ma thèse ?')
+    await expect(line).toHaveAttribute('aria-label', 'Ariel')
+    await talk('Laura')
+    await expect(line).toContainText('où est mon téléphone')
+    for (const reply of [/je bloque sur ce combat/, /Rattatac arrête pas de m’attaquer/, /si je te débloque/i, /je te passe la console/]) {
+      await press(bubble)
+      await expect(line).toHaveText(reply)
+    }
+    await press(bubble)
+    await press(challenge.getByRole('button', { name: 'Attaque', exact: true }))
+    await expect(challenge.getByRole('button', { name: 'Lance-Flammes' })).toBeVisible()
+    await page.reload()
+    await expect(line).toContainText('je te passe la console')
+    await press(bubble)
+    await expect(challenge.getByRole('img', { name: 'Pyroli face à Rattatac' })).toBeVisible()
+    await expect(challenge.getByRole('button', { name: 'Vive-Attaque' })).toBeHidden()
+    await press(challenge.getByRole('button', { name: 'Attaque', exact: true }))
+    await press(challenge.getByRole('button', { name: 'Vive-Attaque' }))
+    await expect(challenge.getByRole('status')).toContainText('Je devrais utiliser directement la meilleure attaque')
+    await press(challenge.getByRole('button', { name: 'Lance-Flammes' }))
+    await press(challenge.getByRole('button', { name: 'Continuer après la victoire' }))
+    await expect(challenge).toBeHidden()
+    await expect(line).toHaveAttribute('aria-label', 'Laura')
+    await expect(page.locator('.room-conversation .dialogue-portrait img')).toHaveAttribute('src', /character_4_ds-.*\.webp$/)
+    await press(bubble)
+    await confirmExit('Ouvrir la porte de la cuisine', 'Aller au Campus-bar ?')
+
+    const bar = page.getByRole('img', { name: 'Campus-bar', exact: true })
+    await expect(bar).toHaveAttribute('src', /bobar-cadre-iphone-/)
+    const barFrame = await bar.boundingBox()
+    expect(barFrame && barFrame.width / barFrame.height).toBeCloseTo(9 / 16, 2)
+    await expect(page.getByRole('button', { name: 'Ramasser : Ticket de vestiaire', includeHidden: true })).toHaveCount(0)
+    await talk('Salva')
+    await expect(line).toHaveAttribute('aria-label', 'Ariel')
+    await expect(line).toContainText('quelqu’un en capuche')
+    await expect(challenge).toBeHidden()
+    await press(bubble)
+    await expect(line).toHaveAttribute('aria-label', 'Salva')
+    await expect(line).toContainText('J’m’en bats les couilles')
+    await page.reload()
+    await expect(line).toContainText('J’m’en bats les couilles')
+    await expect(challenge).toBeHidden()
+    await press(bubble)
+    await expect(line).toHaveAttribute('aria-label', 'Ariel')
+    await expect(challenge).toBeHidden()
+    await press(bubble)
+    await expect(line).toHaveAttribute('aria-label', 'Salva')
+    await expect(line).toContainText('trois gobelets')
+    await expect(challenge).toBeHidden()
+    await expect(bubble).toHaveAccessibleName(/Jouer au beer pong/)
+    await press(bubble)
+    await expect(challenge).toBeVisible()
+    const board = await challenge.locator('.pong-board').boundingBox()
+    if (!board) throw new Error('Table de beer pong introuvable')
+    await page.mouse.move(board.x + board.width * .5, board.y + board.height * .84)
+    await page.mouse.down()
+    await page.mouse.move(board.x + board.width * .326, board.y + board.height * .449, { steps: 4 })
+    await page.mouse.up()
+    await expect(challenge.getByRole('status')).toHaveText('1 gobelet sur 3')
+    await page.reload()
+    await expect(bubble).toHaveAccessibleName(/Jouer au beer pong/)
+    await press(bubble)
+    await expect(challenge.getByRole('status')).toHaveText('1 gobelet sur 3')
+    await press(challenge.getByText('Viser avec les commandes', { exact: true }))
+    await challenge.getByLabel('Gobelet à viser').selectOption('2')
+    await press(challenge.getByRole('button', { name: 'Lancer' }))
+    await expect(challenge.getByRole('status')).toHaveText('2 gobelets sur 3')
+    await challenge.getByLabel('Force du lancer').fill('70')
+    await press(challenge.getByRole('button', { name: 'Lancer' }))
+    await expect(line).toHaveAttribute('aria-label', 'Salva')
+    await expect(line).toHaveText('Pas mal ! La capuche a filé vers le studio radio.')
+    await expect(bubble).toHaveCount(0)
+    await expect(exit).toBeVisible()
+    if (fromBedroom) {
+      await talk('Colin')
+      await expect(line).toHaveAttribute('aria-label', 'Ariel')
+      await expect(line).toContainText('t’as vu passer quelqu’un en capuche')
+      await press(bubble)
+      await expect(line).toHaveAttribute('aria-label', 'Colin')
+      await expect(line).toContainText('j’ai rien vu')
+      await expect(line).toContainText('pourrait t’être utile')
+      await press(bubble)
+      await expect(line).toHaveAttribute('aria-label', 'Ariel')
+      await page.reload()
+      await expect(line).toContainText('ça va m’aider à retrouver')
+      await press(bubble)
+      await expect(line).toHaveAttribute('aria-label', 'Colin')
+      await expect(line).toContainText('Résous mon énigme')
+      await expect(challenge).toBeHidden()
+      await press(bubble)
+      const riddle = page.getByRole('dialog', { name: 'L’énigme de Colin' })
+      await expect(riddle).toContainText('0, 1, 3, 6, 2, 7, 13, 20, 12, 21')
+      await expect(riddle).not.toContainText('essaie d’abord de reculer')
+      await press(riddle.getByRole('button', { name: 'Indice', exact: true }))
+      await expect(riddle).toContainText('Regarde de combien on bouge')
+      await expect(riddle).not.toContainText('essaie d’abord de reculer')
+      const more = riddle.getByRole('button', { name: 'Un autre indice', exact: true })
+      await press(more)
+      await expect(riddle).toContainText('essaie d’abord de reculer')
+      await expect(riddle).not.toContainText('Depuis 21')
+      await press(more)
+      await expect(riddle).toContainText('Depuis 21, le prochain saut fait 10 cases')
+      await expect(more).toBeDisabled()
+      await riddle.getByLabel('Premier nombre').fill('11')
+      await riddle.getByLabel('Deuxième nombre').fill('0')
+      const verify = riddle.getByRole('button', { name: 'Vérifier', exact: true })
+      await press(verify)
+      await expect(riddle.getByRole('status')).toContainText('Réessaie')
+      await expect(riddle).toContainText('Depuis 21, le prochain saut fait 10 cases')
+      await riddle.getByLabel('Deuxième nombre').fill('22')
+      await press(verify)
+      const glassesPickup = page.getByRole('dialog', { name: 'Lunettes ajoutées à l’inventaire' })
+      await expect(glassesPickup.getByRole('img', { name: 'Lunettes aux verres foncés' })).toBeVisible()
+      await press(glassesPickup.getByRole('button', { name: 'Continuer', exact: true }))
+      await expect(line).toHaveAttribute('aria-label', 'Ariel')
+      await expect(line).toContainText('Ça m’aide pas pour l’instant')
+      await page.reload()
+      await expect(line).toContainText('pour taper du pied, elles sont parfaites')
+      await expect(bubble).toHaveCount(0)
+    }
+    await confirmExit('Passer par l’entrée du Campus-bar', 'Aller au studio ?')
+
+    await expect(page.getByRole('button', { name: 'Ramasser : Médiator', includeHidden: true })).toHaveCount(0)
+    const studioCast = page.locator('.room-cast')
+    const studioFrame = await studioCast.boundingBox()
+    const amin = studioCast.locator('.room-character').filter({ has: page.getByRole('img', { name: 'Amin', exact: true }) })
+    await expect(amin).toHaveCSS('clip-path', 'polygon(0px 0px, 100% 0px, 100% 74%, 0px 65%)')
+    const aminFrame = await amin.boundingBox()
+    if (!studioFrame || !aminFrame) throw new Error('Amin introuvable dans le studio')
+    const aminCenter = (aminFrame.x + aminFrame.width / 2 - studioFrame.x) / studioFrame.width
+    const aminCutoff = (aminFrame.y + aminFrame.height * .695 - studioFrame.y) / studioFrame.height
+    expect(aminCenter).toBeCloseTo(.85, 1)
+    expect(aminCutoff).toBeGreaterThan(.58)
+    expect(aminCutoff).toBeLessThan(.68)
+    expect(aminFrame.height / studioFrame.height).toBeGreaterThan(.38)
+    const verse = 'Ce soir je retrouve tous mes amis dans les tunnels pour une fête pleine de surprises et de musique'
+    async function writeVerse() {
+      await press(challenge.getByRole('button', { name: 'Écrire ou dicter mes paroles' }))
+      await challenge.getByLabel('Tes paroles').fill('un petit mot')
+      await press(challenge.getByRole('button', { name: 'Valider mes paroles' }))
+      await expect(challenge.getByRole('status')).toContainText('15 mots')
+      await challenge.getByLabel('Tes paroles').fill(verse)
+      await press(challenge.getByRole('button', { name: 'Valider mes paroles' }))
+      await expect(challenge).toBeHidden()
+    }
+    await talk('Amin')
+    await expect(line).toHaveAttribute('aria-label', 'Ariel')
+    await expect(line).toContainText('Salva')
+    await expect(challenge).toBeHidden()
+    await press(bubble)
+    await expect(line).toHaveAttribute('aria-label', 'Amin')
+    await expect(line).toContainText('a déposé un truc ici')
+    const aminPortrait = page.locator('.room-conversation .dialogue-portrait')
+    const portraitScale = await aminPortrait.evaluate(frame => {
+      const image = frame.querySelector('img')
+      return image ? image.getBoundingClientRect().width / frame.clientWidth : 0
+    })
+    expect(portraitScale).toBeCloseTo(1.06, 1)
+    await press(bubble)
+    await expect(line).toContainText('mille ans que tu me promets un freestyle')
+    await page.reload()
+    await expect(line).toContainText('mille ans que tu me promets un freestyle')
+    await expect(challenge).toBeHidden()
+    await press(bubble)
+    await expect(line).toHaveAttribute('aria-label', 'Ariel')
+    await expect(line).toContainText('j’ai pas le temps')
+    await press(bubble)
+    await expect(line).toHaveAttribute('aria-label', 'Amin')
+    await expect(line).toContainText('Pendant ce temps, je retrouve le truc')
+    await expect(bubble).toHaveAccessibleName(/Commencer le freestyle/)
+    await expect(challenge).toBeHidden()
+    await press(bubble)
+    await writeVerse()
+    const keyPickup = page.getByRole('dialog', { name: 'Clé ajoutée à l’inventaire' })
+    const keyImage = keyPickup.getByRole('img', { name: 'Clé rouillée' })
+    await expect(keyPickup).toBeVisible()
+    await expect.poll(() => keyImage.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    const keySource = await keyImage.getAttribute('src')
+    await press(keyPickup.getByRole('button', { name: 'Continuer', exact: true }))
+    await expect(bubble).toBeFocused()
+    await expect(line).toHaveAttribute('aria-label', 'Amin')
+    await expect(line).toContainText('Elle l’a laissé tomber en partant.')
+    await press(bubble)
+    await expect(line).toHaveAttribute('aria-label', 'Ariel')
+    await expect(line).toContainText('« Accès technique »')
+    await expect(line).toContainText('ouvrir la porte des souterrains')
+    await confirmExit('Passer par la porte du studio', 'Descendre dans les souterrains ?')
+
+    const flo = page.locator('.room-cast').getByRole('img', { name: 'Flo', exact: true })
+    const tunnelHint = page.getByRole('button', { name: 'Indice', exact: true })
+    const hintDialog = page.getByRole('dialog', { name: 'Indice', exact: true })
+    await expect(tunnelHint).toBeVisible()
+    await expect(line).toContainText('dans ce labyrinthe')
+    await expect(flo).toBeHidden()
+    await expect(exit).toBeHidden()
+    await press(page.getByRole('button', { name: 'Inventaire', exact: true }))
+    const bag = page.getByRole('dialog', { name: 'Inventaire' })
+    await expect(bag.getByRole('button', { name: 'Clé rouillée', exact: true }).locator('img')).toHaveAttribute('src', keySource!)
+    await expect(bag.getByRole('button', { name: 'Feuille de coordonnées' })).toHaveCount(0)
+    await press(bag.getByRole('button', { name: 'Fermer' }))
+    await press(bubble)
+    await expect(flo).toBeVisible()
+    await expect(line).toHaveAttribute('aria-label', 'Flo')
+    await expect(line).toContainText('tu vas avoir des soucis')
+    await press(bubble)
+    await expect(line).toContainText('C’est urgent')
+    await press(bubble)
+    await expect(line).toContainText('Fais demi-tour')
+    await press(bubble)
+    await expect(line).toContainText('quitte à le soudoyer')
+    await expect(bubble).toBeHidden()
+    await expect(exit).toBeHidden()
+    await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true)
+    await context.setOffline(true)
+    await page.reload()
+    await expect(line).toContainText('quitte à le soudoyer')
+    await expect(exit).toBeHidden()
+    await press(tunnelHint)
+    await expect(hintDialog).toContainText('le faire changer d’avis')
+    await expect(hintDialog).not.toContainText('gâteau')
+    const more = hintDialog.getByRole('button', { name: 'Un indice plus précis' })
+    await press(more)
+    await expect(hintDialog).toContainText('ce qu’Erwan t’a donné')
+    await press(more)
+    await expect(hintDialog).toContainText('Donner le gâteau à Flo')
+    await press(hintDialog.getByRole('button', { name: 'Fermer' }))
+    await expect(line).toContainText('quitte à le soudoyer')
+    await press(page.getByRole('button', { name: 'Inventaire', exact: true }))
+    await press(bag.getByRole('button', { name: 'Gâteau au chocolat', exact: true }))
+    await press(bag.getByRole('button', { name: 'Donner le gâteau à Flo' }))
+    await expect(bag).toBeHidden()
+    await expect(line).toContainText('Je te laisse tranquille')
+    await page.reload()
+    await expect(line).toContainText('Je te laisse tranquille')
+    await press(page.getByRole('button', { name: 'Inventaire', exact: true }))
+    await expect(bag.getByRole('button', { name: 'Gâteau au chocolat', exact: true })).toHaveCount(0)
+    await press(bag.getByRole('button', { name: 'Fermer' }))
+    const tunnelBackdrop = page.getByRole('img', { name: 'Tunnels', exact: true })
+    const meriadec = page.locator('.room-cast').getByRole('img', { name: 'Mériadec', exact: true })
+    await press(bubble)
+    await expect(line).toContainText('Allez, j’avance')
+    await expect(flo).toBeHidden()
+    await expect(meriadec).toBeHidden()
+    await press(bubble)
+    await expect(tunnelBackdrop).toBeHidden()
+    await expect(tunnelHint).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Inventaire', exact: true })).toBeHidden()
+    await expect(line).toContainText('une serviette sur la bouche')
+    await press(bubble)
+    await expect(line).toContainText('J’essaie de lui repousser le bras')
+    await page.reload()
+    await expect(tunnelBackdrop).toBeHidden()
+    await expect(line).toContainText('j’ai les jambes qui lâchent')
+    await press(bubble)
+    await expect(tunnelBackdrop).toBeVisible()
+    await expect(meriadec).toBeVisible()
+    await expect.poll(() => meriadec.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+    await expect(line).toHaveText('MÉRIADEC ?! Mais pourquoi ??')
+    await press(bubble)
+    await expect(tunnelBackdrop).toBeHidden()
+    await expect(meriadec).toBeHidden()
+    await expect(line).toBeHidden()
+    await page.reload()
+    await expect(tunnelBackdrop).toBeHidden()
+    await press(page.getByRole('button', { name: 'Reprendre connaissance' }))
+
+    const partyBackdrop = page.getByRole('img', { name: 'Fête surprise', exact: true })
+    await expect(partyBackdrop).toBeVisible()
+    await expect(partyBackdrop).toHaveAttribute('src', /terrain-de-foot-banderole-/)
+    await expect(partyBackdrop).toHaveAccessibleDescription('Banderole : Felicitations Docteur Offenstadt')
+    await expect(line).toHaveText('SURPRISE !')
+    await expect(line).toHaveAttribute('aria-label', 'Tous')
+    await expect.poll(() => partyBackdrop.evaluate(element => getComputedStyle(element).filter)).toBe('none')
+    const hooded = page.getByRole('img', { name: 'Personne en capuche', exact: true })
+    const rebecca = page.getByRole('img', { name: 'Rebecca', exact: true })
+    await expect(hooded).toHaveAttribute('src', /character_3_back-/)
+    await expect(rebecca).toBeHidden()
+    await expect(page.getByRole('button', { name: 'Ramasser : Badge de travers', exact: true })).toHaveCount(0)
+    for (const speaker of ['Elie', 'Laura', 'Erwan', 'Salva', 'Amin', 'Mériadec', 'Colin', 'Violaine']) {
+      await press(bubble)
+      await expect(line).toHaveAttribute('aria-label', speaker)
+      if (speaker === 'Mériadec') await expect(line).toContainText('J’ai failli tout gâcher en rigolant.')
+      if (speaker === 'Colin') await expect(line).toContainText('Les lunettes, c’était pour passer incognito.')
+    }
+    await expect(line).toHaveText('T’as tout plein de vrais cadeaux en plus de cette aventure !')
+    await press(bubble)
+    await expect(line).toHaveAttribute('aria-label', 'Ariel')
+    await page.reload()
+    await expect(hooded).toBeVisible()
+    await expect(rebecca).toBeHidden()
+    await press(bubble)
+    await expect(rebecca).toHaveAttribute('src', /character_3-/)
+    await expect(hooded).toBeHidden()
+    await expect(line).toHaveAttribute('aria-label', 'Rebecca')
+    await expect(line).toHaveText('J’espère que ça t’a plu !')
+    await page.reload()
+    await expect(rebecca).toBeVisible()
+    await expect(line).toHaveText('J’espère que ça t’a plu !')
+    await press(bubble)
+    await expect(line).toContainText('Les énigmes étaient un peu simples')
+    await press(bubble)
+    await expect(line).toContainText('taper du pied')
+    await press(bubble)
+    await expect(line).toHaveText('… pour chercher un code à la place :p')
+    await press(bubble)
+    await expect(line).toHaveAttribute('aria-label', 'Rebecca')
+    await expect(line).toContainText('Voilà ton téléphone et la clé USB')
+    await page.reload()
+    await expect(line).toContainText('Voilà ton téléphone et la clé USB')
+    await press(bubble)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(line).toHaveAttribute('aria-label', 'Ariel')
+    await expect(line).toContainText('Merci, vraiment.')
+    await page.reload()
+    await expect(line).toContainText('Merci, vraiment.')
+    await press(page.getByRole('button', { name: 'Inventaire', exact: true }))
+    await expect(bag.getByRole('button', { name: 'Téléphone', exact: true })).toHaveCount(1)
+    await expect(bag.getByRole('button', { name: 'Clé USB', exact: true })).toHaveCount(1)
+    await press(bag.getByRole('button', { name: 'Fermer' }))
+    await press(bubble)
+    await expect(page.getByText('Bonheur d’Ariel : 4 sur 10')).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('Bonheur d’Ariel : 4 sur 10')).toBeVisible()
+    const collectionButton = page.getByRole('button', { name: `Objets trouvés ${fromBedroom ? 6 : 5} / 10` })
+    await press(collectionButton)
+    const collection = page.getByRole('dialog', { name: 'Objets trouvés' })
+    const found = (name: string) => collection.getByRole('listitem').filter({ hasText: name })
+    await expect(collection.getByRole('listitem')).toHaveCount(10)
+    await expect(found('Gâteau au chocolat')).toContainText('Trouvé')
+    await expect(found('Boîte verrouillée')).toContainText('Trouvé')
+    await expect(found('Lunettes aux verres foncés')).toContainText(fromBedroom ? 'Trouvé' : 'Manquant')
+    await expect(found('Badge de travers')).toHaveCount(0)
+    await expect(found('Lampe torche')).toContainText('Manquant')
+    await expect(found('Gâteau au chocolat').getByRole('button')).toHaveCount(0)
+    const flashlightLocation = collection.getByRole('button', { name: 'Voir où trouver : Lampe torche' })
+    await press(flashlightLocation)
+    const locationDialog = page.getByRole('dialog', { name: 'Lampe torche' })
+    await expect(locationDialog.getByRole('img', { name: 'Emplacement de l’objet « Lampe torche »' })).toBeVisible()
+    await expect(locationDialog).toContainText('Dans le tiroir du bas du bureau.')
+    await press(locationDialog.getByRole('button', { name: 'Retour aux objets' }))
+    await expect(flashlightLocation).toBeFocused()
+    await press(collection.getByRole('button', { name: 'Fermer' }))
+    await press(page.getByRole('button', { name: 'Inventaire', exact: true }))
+    await expect(bag.getByRole('button', { name: 'Badge de travers', exact: true })).toHaveCount(0)
+    await expect(bag.getByRole('button', { name: 'Téléphone', exact: true })).toBeVisible()
+    await expect(bag.getByRole('button', { name: 'Clé USB', exact: true })).toBeVisible()
+    await press(bag.getByRole('button', { name: 'Fermer' }))
+    const replay = page.getByRole('button', { name: 'Rejouer', exact: true })
+    const restart = page.getByRole('dialog', { name: 'Recommencer et effacer cette partie ?' })
+    await press(replay)
+    await press(restart.getByRole('button', { name: 'Non', exact: true }))
+    await expect(page.getByText('Bonheur d’Ariel : 4 sur 10')).toBeVisible()
+    await press(replay)
+    await press(restart.getByRole('button', { name: 'Oui', exact: true }))
+    await expect(page.getByRole('button', { name: 'Ouvrir l’armoire' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Ouvrir l’armoire' })).toBeVisible()
+  })
+}
+
+test('offers text on microphone denial and counts voice across a pause without keeping the microphone on', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: {
+        async getUserMedia() {
+          if (document.body.dataset.microphone !== 'allowed') throw new DOMException('Denied', 'NotAllowedError')
+          document.body.dataset.microphone = 'listening'
+          return { getTracks: () => [{ stop: () => { document.body.dataset.microphone = 'stopped' } }] }
+        },
+      },
+    })
+    Object.defineProperty(window, 'AudioContext', {
+      value: class {
+        async resume() {}
+        async close() {}
+        createMediaStreamSource() { return { connect() {} } }
+        createAnalyser() {
+          return {
+            fftSize: 64,
+            getFloatTimeDomainData(samples: Float32Array) {
+              samples.fill(document.body.dataset.sound === 'voice' ? .06 : 0)
+            },
+          }
+        }
+      },
+    })
+  })
+  await seedHuntCheckpoint(page, 'recordingStudio')
+  await page.clock.install()
+  await page.getByRole('button', { name: 'Parler à Amin', exact: true }).click()
+  const intro = page.locator('.room-conversation button')
+  for (let beat = 0; beat < 4; beat++) await intro.click()
+  await page.getByRole('button', { name: /Commencer le freestyle/ }).click()
+  const mic = page.getByRole('button', { name: 'Allumer le micro' })
+  await mic.click()
+  await expect(page.getByText(/Le micro est indisponible/)).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Tes paroles' })).toBeVisible()
+  await page.evaluate(() => {
+    document.body.dataset.microphone = 'allowed'
+    document.body.dataset.sound = 'voice'
+  })
+  await mic.click()
+  await expect(page.locator('body')).toHaveAttribute('data-microphone', 'listening')
+  await expect(page.getByText(/parle pendant 3 secondes au total/)).toBeVisible()
+  await page.clock.runFor(1250)
+  const meter = page.getByRole('progressbar', { name: 'Secondes de voix cumulées' })
+  await expect(meter).toHaveAttribute('max', '3')
+  const elapsedVoice = () => meter.evaluate((element: HTMLProgressElement) => element.value)
+  await expect.poll(elapsedVoice).toBeGreaterThanOrEqual(1)
+  await page.evaluate(() => { document.body.dataset.sound = 'silent' })
+  await page.clock.runFor(3000)
+  await expect.poll(elapsedVoice).toBeLessThan(1.5)
+  await page.evaluate(() => { document.body.dataset.sound = 'voice' })
+  await page.clock.runFor(2000)
+  await expect(page.locator('body')).toHaveAttribute('data-microphone', 'stopped')
+  const keyPickup = page.getByRole('dialog', { name: 'Clé ajoutée à l’inventaire' })
+  await keyPickup.getByRole('button', { name: 'Continuer', exact: true }).click()
+  await expect(page.locator('.room-conversation p')).toHaveText('Pas mal ! Tiens. Elle l’a laissé tomber en partant.')
 })

@@ -36,6 +36,10 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const cache = await caches.open(cacheName)
     if (isGameLaunch) {
+      if (!self.navigator.onLine) {
+        const saved = await cache.match(target)
+        if (saved) return saved
+      }
       try {
         const response = await fetch(request, { cache: 'no-cache' })
         if (response.ok) return response

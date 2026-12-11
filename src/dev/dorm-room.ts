@@ -26,8 +26,11 @@ const checkpointOrder = Object.keys(checkpoints) as DormStep[]
 
 export function previousDormPreview(progress: DormProgress): Partial<DormProgress> | undefined {
   const sceneIndex = afterDormViews.findIndex(view => view === progress.view)
-  if (sceneIndex > 0) return { view: afterDormViews[sceneIndex - 1] }
-  if (sceneIndex === 0) return { view: progress.boxUnlocked ? 'radiator' : 'room' }
+  if (sceneIndex > 0) return { view: afterDormViews[sceneIndex - 1], sceneDialogue: undefined }
+  if (sceneIndex === 0) {
+    if (!progress.boxUnlocked) return { view: 'room', corridorBeat: undefined }
+    return { view: 'radiator', corridorBeat: undefined, inventory: [...progress.inventory, 'lockbox'] }
+  }
   if (progress.boxUnlocked) {
     if (progress.view === 'box' || progress.view === 'boxCode') {
       return { view: 'boxCode', step: 'foundBox', boxUnlocked: false }

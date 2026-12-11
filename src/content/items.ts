@@ -1,10 +1,18 @@
+import glassesArt from '../../generated-art/campus-bar/lunettes-verres-fonces.webp'
 import lighterArt from '../../generated-art/dorm-room/desk/items/lighter.webp'
 import jointArt from '../../generated-art/dorm-room/rug/jay.jpg.webp'
 import flashlightArt from '../../generated-art/dorm-room/desk/items/flashlight.webp'
 import boxArt from '../../generated-art/dorm-room/desk/items/box1.webp'
 import footballArt from '../../generated-art/dorm-room/under-bed/football_deflated.webp'
+import cakeArt from '../../generated-art/kitchen/gateau-erwan.webp'
+import accessKeyArt from '../../generated-art/recording-studio/cle-acces-technique.webp'
 
 export const items = {
+  cake: { name: 'Gâteau au chocolat', image: cakeArt, description: 'La part de gâteau d’Erwan, pour reprendre des forces.' },
+  accessKey: { name: 'Clé rouillée', image: accessKeyArt, description: 'Une vieille clé avec une étiquette « Accès technique ». Elle ouvre la porte des souterrains.' },
+  glasses: { name: 'Lunettes aux verres foncés', image: glassesArt, description: 'La paire gagnée en résolvant l’énigme de Colin au Campus-bar.' },
+  phone: { name: 'Téléphone', image: '', symbol: '📱', description: 'Ton téléphone, rendu par Rebecca.' },
+  usb: { name: 'Clé USB', image: '', symbol: '💾', description: 'Tous tes nouveaux sons sont encore là.' },
   lighter: {
     name: 'Briquet',
     image: lighterArt,
@@ -33,6 +41,7 @@ export const items = {
 }
 
 export type ItemId = keyof typeof items
+export const itemIds = Object.keys(items) as ItemId[]
 
 export function isItemId(value: unknown): value is ItemId {
   return typeof value === 'string' && Object.hasOwn(items, value)

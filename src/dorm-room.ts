@@ -18,17 +18,19 @@ import emptyDrawerArt from '../generated-art/dorm-room/desk/zoom_desk_upper_draw
 import roomArt from '../generated-art/dorm-room/room.webp'
 import deskArt from '../generated-art/dorm-room/desk/zoom_desk.webp'
 import openDrawerArt from '../generated-art/dorm-room/desk/zoom_desk_upper_drawer_with_box.webp'
-import { items, type ItemId } from './content/items'
+import { itemIds, items, type ItemId } from './content/items'
 import arielArt from '../generated-art/general/characters/main_character.webp'
 import lockClick from './audio/dorm-lock-click.wav?url'
 import shortFilmAudio from '../visuals/dorm-room/laptop/court-metrage.mp3?url'
-import { afterDormViews } from './content/after-dorm'
-import { afterDormArt } from './game/after-dorm-art'
+import { afterDormViews, corridorDialogue, hallLetterAnswer, hallLetterLines, hallRecap, partyLines, tunnelDialogue, gaveCakeToFlo, sceneConversation, sceneConversations, sceneConversationIds, type SceneConversationId } from './content/after-dorm'
+import { afterDormArt, hallMailboxArt, partyRebecca, rebeccaBack } from './game/after-dorm-art'
+import { createHuntChallenges } from './game/hunt-challenges'
+import { foundItemIds, happiness, normalizeAnswer } from './game/treasure-hunt'
 import { dormBox, dormDialogue, dormLockSound, dormSignal, dormTutorial } from './content/dorm-room'
 import { topArtwork } from './content/wardrobe'
 import { dormHintTopics } from './game/dorm-hints'
 import { createDialogue } from './game/dialogue'
-import { listenForBreath } from './game/breath'
+import { listenForBreath, requestBreathPermission } from './game/breath'
 import { createInventory } from './game/inventory'
 import { createDrawerPicker } from './game/drawer-picker'
 import { differences as differenceLocations, requiredDifferences } from './content/seven-differences'
@@ -39,6 +41,25 @@ import { newDormProgress, openDormSave, type DormProgress } from './save/dorm-ro
 import './dorm-room.css'
 
 const scene = document.getElementById('dorm-room')!
+const challengeRewards: Partial<Record<SceneConversationId, readonly ItemId[]>> = {
+  erwan: ['cake'],
+  amin: ['accessKey'],
+  barPlayer: ['glasses'],
+}
+const partyRewards = ['phone', 'usb'] as const
+const itemLocations = {
+  cake: { image: afterDormArt.kitchen.backdrop, x: 29, y: 53, hint: 'Dans la cuisine, Erwan te donne une part quand tu finis sa salade.' },
+  accessKey: { image: afterDormArt.recordingStudio.backdrop, x: 85, y: 49, hint: 'Au studio, Amin te rend la clé rouillée après ton freestyle.' },
+  glasses: { image: afterDormArt.campusBar.backdrop, x: 24, y: 66, hint: 'Au Campus-bar, résous l’énigme de Colin, à gauche de l’entrée.' },
+  phone: { image: afterDormArt.reveal.backdrop, x: partyRebecca.x, y: 57, hint: 'Sur le terrain, Rebecca te rend ton téléphone à la fin de la conversation.' },
+  usb: { image: afterDormArt.reveal.backdrop, x: partyRebecca.x, y: 57, hint: 'Sur le terrain, Rebecca te remet la clé USB avec ton téléphone.' },
+  lighter: { image: deskArt, x: 40, y: 67, hint: 'Dans la chambre, fouille la poche de la veste sur la chaise du bureau.' },
+  ball: { image: roomArt, x: 15, y: 85, hint: 'Dans la chambre, soulève le matelas qui dépasse sous le lit.' },
+  joint: { image: rugArt, x: 76, y: 44, hint: 'Dans la chambre, soulève le coin du tapis puis ramasse le joint.' },
+  flashlight: { image: bottomArt, x: 61, y: 90, hint: 'Dans le tiroir du bas du bureau.' },
+  lockbox: { image: openDrawerArt, x: 61, y: 74, hint: 'Dans le tiroir du haut du bureau.' },
+} satisfies Record<ItemId, { image: string; x: number; y: number; hint: string }>
+
 const saveNotice = document.createElement('p')
 saveNotice.className = 'room-save-notice'
 saveNotice.setAttribute('role', 'alert')
@@ -123,11 +144,18 @@ async function startDormRoom() {
   const pickupArt = new Image()
   const pickupLabel = document.createElement('p')
   const dismissPickup = button('Continuer', () => pickup.close())
-  pickup.append(pickupArt, pickupLabel, dismissPickup)
+  const pickupSymbol = document.createElement('span')
+  pickupSymbol.setAttribute('aria-hidden', 'true')
+  const pickupName = document.createElement('h2')
+  pickup.append(pickupArt, pickupSymbol, pickupName, pickupLabel, dismissPickup)
   let pickupTimeout: number | undefined
   pickup.addEventListener('close', () => {
     clearTimeout(pickupTimeout)
-    const focusTarget = progress.view === 'ball' || progress.view === 'jacket' ? back
+    if (progress.sceneDialogue && challengeRewards[progress.sceneDialogue.character]) {
+      focusConversation()
+      return
+    }
+    const focusTarget = afterDormViews.some(view => view === progress.view) ? openInventory : progress.view === 'ball' || progress.view === 'jacket' ? back
       : inventoryHint.hidden ? drawer : openInventory
     focusTarget.focus()
   })
@@ -138,15 +166,29 @@ async function startDormRoom() {
       back.focus()
       return
     }
+    showPickup(id)
+  }
+  function showPickup(id: ItemId) {
     const item = items[id]
-    const announcement = `${item.name} ${id === 'flashlight' ? 'ajoutée' : 'ajouté'} à l’inventaire`
-    pickupArt.classList.toggle('item-pickup-art--contain', id === 'joint' || id === 'lighter')
-    pickupArt.src = item.image
+    const customAnnouncement = id === 'accessKey' ? 'Clé ajoutée à l’inventaire'
+      : id === 'glasses' ? 'Lunettes ajoutées à l’inventaire' : undefined
+    const announcement = customAnnouncement ?? `${item.name} ${id === 'flashlight' ? 'ajoutée' : 'ajouté'} à l’inventaire`
+    const hasContinueStep = id === 'cake' || id === 'accessKey' || id === 'glasses'
+    pickupArt.classList.toggle('item-pickup-art--contain', id === 'joint' || id === 'lighter' || hasContinueStep)
+    pickupName.hidden = Boolean(item.image)
+    pickupName.textContent = item.name
+    pickupSymbol.hidden = Boolean(item.image)
+    pickupSymbol.dataset.item = id
+    pickupSymbol.textContent = 'symbol' in item ? item.symbol : ''
+    pickupArt.hidden = !item.image
+    if (item.image) pickupArt.src = item.image
+    else pickupArt.removeAttribute('src')
     pickupArt.alt = item.name
     pickup.setAttribute('aria-label', announcement)
-    pickupLabel.textContent = 'Objet ajouté à l’inventaire'
+    pickupLabel.textContent = customAnnouncement ?? (id === 'cake' ? 'Gâteau ajouté à l’inventaire'
+      : item.image ? 'Objet ajouté à l’inventaire' : item.description)
     pickup.showModal()
-    pickupTimeout = window.setTimeout(() => { if (pickup.open) pickup.close() }, 2200)
+    if (item.image && !hasContinueStep) pickupTimeout = window.setTimeout(() => { if (pickup.open) pickup.close() }, 2200)
   }
   const takeFlashlight = hotspot('drawer-item flashlight-hotspot', 'Ramasser la lampe torche', () => {
     void collectItem('flashlight', 'deskClosed')
@@ -249,6 +291,11 @@ async function startDormRoom() {
   })
   const shortFilm = new Audio(shortFilmAudio)
   shortFilm.preload = 'none'
+  shortFilm.addEventListener('ended', () => {
+    if (progress.view === 'laptopDocs' && !progress.shortFilmFinished) {
+      void commit({ ...progress, shortFilmFinished: true })
+    }
+  })
   let recordingThought = ''
   const playShortFilm = hotspot('laptop-recording', 'Court-métrage', async () => {
     shortFilm.currentTime = 0
@@ -276,8 +323,10 @@ async function startDormRoom() {
   const puzzleNotice = document.createElement('p')
   puzzleNotice.setAttribute('role', 'status')
   let stopListening: (() => void) | undefined
+  let canListenForBreath = false
   let microphoneRequest = 0
   let listening = false
+  let failedInflations = 0
   let knocks = 0
   const inflate = () => {
     if (progress.view === 'ball') void commit({ ...progress, ballInflated: true })
@@ -289,26 +338,34 @@ async function startDormRoom() {
     const request = ++microphoneRequest
     listening = true
     breathe.disabled = true
-    const fallback = () => {
-      if (request !== microphoneRequest) return
+    breathe.classList.add('inflation-attempt')
+    const endAttempt = () => {
       listening = false
       breathe.disabled = false
-      if (progress.view !== 'ball') return
-      puzzleNotice.textContent = 'Le ballon n’a pas réagi. Tu peux le gonfler à la main.'
-      manualInflate.hidden = false
+      breathe.classList.remove('inflation-attempt')
+    }
+    const fallback = () => {
+      if (request !== microphoneRequest) return
+      endAttempt()
+      failedInflations++
+      manualInflate.hidden = failedInflations < 6
+    }
+    // Keep the click visible even when the microphone fails immediately.
+    const unavailable = () => window.setTimeout(fallback, 400)
+    if (!canListenForBreath) {
+      unavailable()
+      return
     }
     try {
-      puzzleNotice.textContent = ''
       const stop = await listenForBreath(() => {
         if (request !== microphoneRequest) return
-        listening = false
-        breathe.disabled = false
+        endAttempt()
         inflate()
       }, fallback)
       if (request === microphoneRequest) stopListening = stop
       else stop()
     } catch {
-      fallback()
+      unavailable()
     }
   })
   const code = document.createElement('input')
@@ -322,6 +379,13 @@ async function startDormRoom() {
     }
     if (await commit({ ...progress, boxUnlocked: true })) code.value = ''
   })
+  code.enterKeyHint = 'go'
+  code.addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing && !saving) {
+      event.preventDefault()
+      unlock.click()
+    }
+  })
   const knock = hotspot('drawer-item radiator-knock', 'Taper sur le radiateur', async () => {
     if (saving || progress.view !== 'radiator') return
     if (!progress.boxUnlocked) {
@@ -330,8 +394,12 @@ async function startDormRoom() {
     }
     knocks++
     puzzleNotice.textContent = '• '.repeat(knocks)
+    const count = document.createElement('span')
+    count.className = 'visually-hidden'
+    count.textContent = knocks === 1 ? '1 coup' : knocks + ' coups'
+    puzzleNotice.append(count)
     if (knocks === dormSignal.knocksRequired) {
-      if (!await commit({ ...progress, view: 'corridor' })) {
+      if (!await commit({ ...progress, view: 'corridor', corridorBeat: corridorDialogue[0].id })) {
         knocks = 0
         puzzleNotice.textContent = 'Essaie de nouveau.'
       }
@@ -363,6 +431,9 @@ async function startDormRoom() {
     saving = true
     saveNotice.textContent = ''
     try {
+      if (afterDormViews.some(view => view === next.view) && next.inventory.includes('lockbox')) {
+        next = { ...next, inventory: next.inventory.filter(item => item !== 'lockbox') }
+      }
       await save.write(next)
       progress = next
       render()
@@ -373,6 +444,266 @@ async function startDormRoom() {
     } finally {
       saving = false
     }
+  }
+
+  async function goToScene(view: typeof afterDormViews[number], inventory = progress.inventory) {
+    return commit({ ...progress, step: 'foundBox', view, inventory, corridorBeat: undefined, sceneDialogue: undefined })
+  }
+
+  function focusConversation() {
+    (conversation.querySelector('button') ?? conversation).focus()
+  }
+
+  const challenge = createHuntChallenges(
+    () => progress,
+    update => commit({ ...progress, ...update }),
+    (character, update) => {
+      const inventory = [...progress.inventory]
+      for (const reward of challengeRewards[character] ?? []) if (!inventory.includes(reward)) inventory.push(reward)
+      return commit({
+        ...progress, ...update, inventory,
+        completedConversations: sceneConversations[character].length === 1
+          ? [...(progress.completedConversations ?? []), character] : progress.completedConversations,
+        challenges: [...(progress.challenges ?? []), character],
+        sceneDialogue: { character, beat: sceneConversations[character][0].id },
+      })
+    },
+    character => {
+      const [reward] = challengeRewards[character] ?? []
+      if (reward) showPickup(reward)
+    },
+    () => ({ base: arielArt, clothing: topArtwork(progress.outfit) }),
+  )
+  challenge.view.addEventListener('close', () => {
+    if (progress.sceneDialogue && !pickup.open) focusConversation()
+  })
+
+  async function talkTo(character: SceneConversationId) {
+    if (saving) return
+    const solved = progress.challenges ?? []
+    const lines = sceneConversation(character, solved.includes(character))
+    if (!lines) {
+      challenge.open(character)
+      return
+    }
+    if (progress.sceneDialogue?.character !== character
+        && !await commit({ ...progress, sceneDialogue: { character, beat: lines[0].id } })) return
+    focusConversation()
+  }
+
+  const sceneExit = hotspot('room-scene-exit', '', () => {
+    const index = afterDormViews.findIndex(view => view === progress.view)
+    if (index < 0 || sceneExit.hidden) return
+    const exit = afterDormArt[afterDormViews[index]].exit
+    const next = afterDormViews[index + 1]
+    if (!exit || !next) return
+    confirmAction(exit.question, async () => {
+      if (await goToScene(next)) (cast.querySelector('button') ?? conversation).focus()
+    })
+  })
+  const mailbox = document.createElement('dialog')
+  mailbox.className = 'hunt-dialog hall-mailbox'
+  mailbox.setAttribute('aria-label', 'Boîte aux lettres d’Ariel')
+  const mailArt = new Image()
+  const mailPuzzle = document.createElement('div')
+  mailPuzzle.className = 'hall-mailbox-puzzle'
+  const fragments = document.createElement('div')
+  fragments.className = 'hall-mailbox-fragments'
+  fragments.tabIndex = -1
+  fragments.setAttribute('role', 'img')
+  fragments.setAttribute('aria-label', 'Fragments imprimés')
+  for (const line of hallLetterLines) {
+    const row = document.createElement('div')
+    row.setAttribute('aria-hidden', 'true')
+    for (const half of ['upper', 'lower']) {
+      const strip = document.createElement('div')
+      strip.className = 'hall-mailbox-strip hall-mailbox-strip--' + half
+      const glyphs = document.createElement('span')
+      glyphs.textContent = line.toLocaleUpperCase('fr')
+      strip.append(glyphs)
+      row.append(strip)
+    }
+    fragments.append(row)
+  }
+  const mailSolution = document.createElement('p')
+  mailSolution.tabIndex = -1
+  mailSolution.textContent = hallLetterAnswer
+  mailPuzzle.append(fragments, mailSolution)
+  const mailCloseup = document.createElement('div')
+  mailCloseup.className = 'hall-mailbox-art'
+  mailCloseup.append(mailArt, mailPuzzle)
+  const mailHint = document.createElement('details')
+  mailHint.className = 'hall-mailbox-hint'
+  const hintLabel = document.createElement('summary')
+  hintLabel.textContent = 'Indice'
+  const mailHintText = document.createElement('p')
+  mailHintText.textContent = 'Pour reconstituer les lettres, retourne les deux bandes de chaque ligne dans des sens différents.'
+  mailHint.append(hintLabel, mailHintText)
+  const mailForm = document.createElement('form')
+  const mailAnswer = document.createElement('input')
+  mailAnswer.type = 'text'
+  mailAnswer.placeholder = 'Message déchiffré'
+  mailAnswer.setAttribute('aria-label', 'Message déchiffré')
+  mailAnswer.autocomplete = 'off'
+  mailAnswer.spellcheck = false
+  mailAnswer.required = true
+  const verify = document.createElement('button')
+  verify.type = 'submit'
+  verify.textContent = 'Vérifier'
+  const mailFeedback = document.createElement('p')
+  mailFeedback.setAttribute('role', 'status')
+  mailForm.append(mailAnswer, verify, mailFeedback)
+  mailForm.addEventListener('submit', event => {
+    event.preventDefault()
+    if (normalizeAnswer(mailAnswer.value) !== normalizeAnswer(hallLetterAnswer)) {
+      mailFeedback.textContent = 'Message incorrect.'
+      return
+    }
+    mailForm.hidden = true
+    mailHint.hidden = true
+    fragments.hidden = true
+    mailSolution.hidden = false
+    mailSolution.focus()
+  })
+  const readLetter = button('Lire la lettre', () => {
+    mailArt.src = hallMailboxArt.letter
+    mailArt.alt = ''
+    fragments.hidden = false
+    mailSolution.hidden = true
+    mailPuzzle.hidden = false
+    mailHint.open = false
+    mailHint.hidden = false
+    mailForm.hidden = false
+    mailForm.reset()
+    mailFeedback.textContent = ''
+    readLetter.hidden = true
+    fragments.focus()
+  })
+  const returnToHall = button('Retour au hall', () => mailbox.close())
+  mailbox.append(mailHint, mailCloseup, readLetter, mailForm, returnToHall)
+  const mailboxes = hotspot('room-scene-hotspot', 'Boîtes aux lettres bleues', () => {
+    if (mailboxes.hidden || mailbox.open) return
+    mailArt.src = hallMailboxArt.mailbox
+    mailArt.alt = 'Une enveloppe dans la boîte aux lettres bleue ouverte'
+    mailPuzzle.hidden = true
+    mailHint.hidden = true
+    mailForm.hidden = true
+    readLetter.hidden = false
+    mailbox.showModal()
+  })
+  const [mailLeft, mailTop, mailWidth, mailHeight] = hallMailboxArt.bounds
+  Object.assign(mailboxes.style, {
+    left: `${mailLeft}%`, top: `${mailTop}%`, width: `${mailWidth}%`, height: `${mailHeight}%`,
+  })
+  mailbox.addEventListener('close', () => {
+    if (!mailboxes.hidden) mailboxes.focus()
+  })
+  const routePanel = document.createElement('section')
+  routePanel.className = 'hunt-route'
+  routePanel.setAttribute('aria-label', 'Objectif de la scène')
+  const collection = document.createElement('dialog')
+  collection.className = 'hunt-dialog hunt-collection'
+  collection.setAttribute('aria-labelledby', 'collection-title')
+  const collectionTitle = document.createElement('h2')
+  collectionTitle.id = 'collection-title'
+  collectionTitle.textContent = 'Objets trouvés'
+  const collectionSummary = document.createElement('p')
+  const collectionList = document.createElement('ul')
+  const collectionDetail = document.createElement('div')
+  const closeCollection = button('Fermer', () => collection.close())
+  collection.append(collectionTitle, collectionSummary, collectionList, collectionDetail, closeCollection)
+
+  function showCollectionLocation(id: ItemId, trigger: HTMLButtonElement) {
+    const location = itemLocations[id]
+    const figure = document.createElement('figure')
+    const picture = document.createElement('div')
+    picture.className = 'hunt-collection-picture'
+    const image = new Image()
+    image.src = location.image
+    image.alt = `Emplacement de l’objet « ${items[id].name} »`
+    const marker = document.createElement('span')
+    marker.className = 'hunt-collection-marker'
+    marker.setAttribute('aria-hidden', 'true')
+    marker.style.left = `${location.x}%`
+    marker.style.top = `${location.y}%`
+    picture.append(image, marker)
+    const caption = document.createElement('figcaption')
+    caption.textContent = location.hint
+    figure.append(picture, caption)
+    const back = button('Retour aux objets', () => {
+      collectionDetail.replaceChildren()
+      collectionTitle.textContent = 'Objets trouvés'
+      collectionSummary.hidden = collectionList.hidden = false
+      trigger.focus()
+    })
+    collectionTitle.textContent = items[id].name
+    collectionSummary.hidden = collectionList.hidden = true
+    collectionDetail.replaceChildren(figure, back)
+    back.focus()
+  }
+
+  function openCollection(found: readonly ItemId[]) {
+    collectionDetail.replaceChildren()
+    collectionTitle.textContent = 'Objets trouvés'
+    collectionSummary.hidden = collectionList.hidden = false
+    collectionSummary.textContent = found.length === itemIds.length
+      ? 'Tous les objets ont été trouvés !'
+      : `${found.length} / ${itemIds.length}`
+    collectionList.replaceChildren(...itemIds.map(id => {
+      const row = document.createElement('li')
+      const name = document.createElement('span')
+      const status = document.createElement('span')
+      name.textContent = items[id].name
+      const foundItem = found.includes(id)
+      status.textContent = foundItem ? 'Trouvé' : 'Manquant'
+      const actions = document.createElement('div')
+      actions.append(status)
+      if (!foundItem) {
+        const locationButton = button('Voir où', () => showCollectionLocation(id, locationButton))
+        locationButton.setAttribute('aria-label', `Voir où trouver : ${items[id].name}`)
+        actions.append(locationButton)
+      }
+      row.append(name, actions)
+      return row
+    }))
+    collection.showModal()
+  }
+
+  function renderRoute(view: DormProgress['view'], canLeave: boolean) {
+    routePanel.replaceChildren()
+    if (view === 'undergroundTunnels' && progress.tunnelBeat === 'unconscious') {
+      routePanel.append(button('Reprendre connaissance', async () => {
+        if (await goToScene('reveal')) focusConversation()
+      }))
+    } else if (view === 'reveal' && canLeave) {
+      const found = foundItemIds(progress)
+      const collectionButton = button(`Objets trouvés ${found.length} / ${itemIds.length}`, () => openCollection(found))
+      collectionButton.setAttribute('aria-haspopup', 'dialog')
+      const result = document.createElement('strong')
+      result.textContent = `Bonheur d’Ariel : ${happiness(progress)} sur 10`
+      routePanel.append(collectionButton, result, button('Rejouer', () => {
+        confirmAction('Recommencer et effacer cette partie ?', async () => {
+          if (await commit(newDormProgress())) {
+            searchTutorialDeadline = undefined
+            focusConversation()
+          }
+        })
+      }))
+    }
+    if (canLeave && !sceneExit.hidden && view !== 'corridor' && view !== 'hallway') {
+      const label = sceneExit.getAttribute('aria-label') ?? 'Continuer'
+      const exitShortcut = button(label, () => sceneExit.click())
+      exitShortcut.setAttribute('aria-label', `Continuer · ${label}`)
+      routePanel.append(exitShortcut)
+    }
+    routePanel.hidden = !routePanel.childElementCount
+  }
+
+  function devSceneItems(view: typeof afterDormViews[number] | undefined): ItemId[] {
+    if (!view) return ['ball', 'flashlight', 'joint', 'lighter']
+    const rewards = sceneConversationIds[view].flatMap(character => challengeRewards[character] ?? [])
+    if (view === 'reveal') rewards.push(...partyRewards)
+    return rewards
   }
 
   const devPanel = dev?.devMode ? dev.createDormDevPanel(step => {
@@ -388,9 +719,12 @@ async function startDormRoom() {
     })
   }, async () => {
     const sceneIndex = afterDormViews.findIndex(view => view === progress.view)
-    const view = afterDormViews[sceneIndex + 1]
-    if (!view) return false
-    return commit({ ...progress, step: 'foundBox', view })
+    const currentScene = afterDormViews[sceneIndex]
+    const nextScene = afterDormViews[sceneIndex + 1]
+    const rewards = devSceneItems(currentScene).filter(id => id !== 'cake' || !gaveCakeToFlo(progress.tunnelBeat))
+    const inventory = [...new Set([...progress.inventory, ...rewards])]
+    if (nextScene) return goToScene(nextScene, inventory)
+    return inventory.length > progress.inventory.length && commit({ ...progress, inventory })
   }, async () => {
     const previous = dev.previousDormPreview(progress)
     return previous ? commit({ ...progress, ...previous }) : false
@@ -409,29 +743,67 @@ async function startDormRoom() {
     const { step, view, outfit, boxLine } = progress
     const afterDormView = afterDormViews.find(sceneView => sceneView === view)
     const location = afterDormView ? afterDormArt[afterDormView] : undefined
-    devPanel?.showStep(step, view !== 'recordingStudio', Boolean(dev?.previousDormPreview(progress)))
+    const partyBeat = Math.max(1, progress.partyBeat ?? 0)
+    const partyFinished = partyBeat > partyLines.length
+    const partyLine = view === 'reveal' ? partyLines[partyBeat - 1] : undefined
+    const rebeccaFacing = partyLines.slice(0, partyBeat).some(line => line.speaker === 'Rebecca')
+    devPanel?.showStep(step, view !== 'reveal' || devSceneItems('reveal').some(item => !progress.inventory.includes(item)),
+      Boolean(dev?.previousDormPreview(progress)))
     room.classList.toggle('room--after-dorm', Boolean(location))
+    if (view === 'reveal') backdrop.setAttribute('aria-description', 'Banderole : Felicitations Docteur Offenstadt')
+    else backdrop.removeAttribute('aria-description')
+    room.classList.toggle('room--tunnels', view === 'undergroundTunnels')
     cast.hidden = !location
     if (renderedView !== view) {
+      room.classList.toggle('room--reveal-waking', view === 'reveal' && partyBeat === 1)
       cast.replaceChildren()
       if (location) {
         cast.style.setProperty('--backdrop-ratio', String(location.aspectRatio))
         for (const character of location.characters) {
           const figure = document.createElement('div')
           figure.className = 'room-character'
-          figure.classList.toggle('room-character--behind-console', 'behindConsole' in character)
+          if (view === 'recordingStudio') figure.classList.add('room-character--behind-studio-table')
           figure.style.left = `${character.x}%`
           figure.style.top = `${character.feet}%`
           figure.style.height = `${character.height}%`
           const image = new Image()
-          image.src = character.image
-          image.alt = character.name
+          if (character === partyRebecca) image.className = 'party-rebecca'
+          else {
+            image.src = character.image
+            image.alt = character.label
+          }
           figure.append(image)
+          if (view === 'reveal') figure.style.zIndex = String(character.feet)
+          if (character.conversation || view === 'corridor') {
+            const talk = button(`Parler à ${character.label}`, () => {
+              if (character.conversation) void talkTo(character.conversation)
+              else focusConversation()
+            })
+            talk.className = 'room-character-talk'
+            talk.title = talk.textContent
+            figure.append(talk)
+          }
           cast.append(figure)
+        }
+        if (view === 'hallway') cast.append(mailboxes)
+        if (location.exit) {
+          const [left, top, width, height] = location.exit.bounds
+          sceneExit.setAttribute('aria-label', location.exit.label)
+          sceneExit.classList.toggle('corridor-stairs', view === 'corridor')
+          Object.assign(sceneExit.style, {
+            left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%`,
+          })
+          cast.append(sceneExit)
         }
       }
     }
-    inventoryHint.hidden = !progress.inventory.length || progress.inventoryTutorialSeen === true
+    const revealCharacter = cast.querySelector<HTMLImageElement>('.party-rebecca')
+    if (revealCharacter) {
+      const source = rebeccaFacing ? partyRebecca.image : rebeccaBack
+      if (revealCharacter.getAttribute('src') !== source) revealCharacter.src = source
+      revealCharacter.alt = rebeccaFacing ? partyRebecca.label : 'Personne en capuche'
+    }
+    inventoryHint.hidden = Boolean(location) || !progress.inventory.length || progress.inventoryTutorialSeen === true
     if (inventoryHint.hidden) openInventory.removeAttribute('aria-describedby')
     else openInventory.setAttribute('aria-describedby', inventoryHint.id)
     const inRoom = view === 'room'
@@ -443,7 +815,7 @@ async function startDormRoom() {
     room.classList.toggle('room--jacket', view === 'jacket')
     const collected = progress.inventory.includes('lockbox')
     const investigating = step === 'searching' || step === 'foundBox'
-    hint.hidden = !investigating || Boolean(location)
+    hint.hidden = view !== 'undergroundTunnels' && (!investigating || Boolean(location))
     const found = progress.differencesFound ?? []
     const playingDifferences = view === 'sevenDifferences'
     const solvedDifferences = found.length >= requiredDifferences
@@ -485,25 +857,25 @@ async function startDormRoom() {
       control.hidden = screen === view
       control.classList.toggle('desktop-folder', screen === 'laptopDocs' && view === 'laptopHome')
     }
-    if (renderedView !== view) {
+    if (renderedView !== view || (view === 'ball' && progress.ballInflated)) {
       microphoneRequest++
       stopListening?.()
       stopListening = undefined
       listening = false
       breathe.disabled = false
+      breathe.classList.remove('inflation-attempt')
       knocks = 0
     }
     puzzleNotice.textContent = ''
-    manualInflate.hidden = true
     const canEnterCode = view === 'boxCode' && !progress.boxUnlocked
     code.hidden = unlock.hidden = !canEnterCode
     breathe.hidden = view !== 'ball' || progress.ballInflated === true
+    manualInflate.hidden = breathe.hidden || failedInflations < 6
     controls.hidden = !canEnterCode && breathe.hidden && view !== 'radiator'
     flipPhoto.hidden = view !== 'deskFrames'
     radiator.hidden = !inRoom || !investigating
     mattress.hidden = radiator.hidden || progress.inventory.includes('ball')
     knock.hidden = view !== 'radiator'
-    inventoryControl.hidden = Boolean(location)
     clueView.hidden = view !== 'heart' && view !== 'ball'
     if (view === 'heart') {
       clueArt.src = heartArt
@@ -538,6 +910,39 @@ async function startDormRoom() {
     const next = 'next' in beat ? beat.next : undefined
     const top = topArtwork(outfit)
     const portrait = top ? { base: arielArt, clothing: top } : undefined
+    const corridorIndex = corridorDialogue.findIndex(beat => beat.id === progress.corridorBeat)
+    const corridorBeat = view === 'corridor' ? corridorDialogue[Math.max(0, corridorIndex)] : undefined
+    const nextCorridorBeat = corridorBeat ? corridorDialogue[Math.max(0, corridorIndex) + 1] : undefined
+    const tunnelIndex = tunnelDialogue.findIndex(beat => beat.id === progress.tunnelBeat)
+    const tunnelBeat = view === 'undergroundTunnels' ? tunnelDialogue[Math.max(0, tunnelIndex)] : undefined
+    const nextTunnelBeat = tunnelBeat && tunnelBeat.id !== 'bribe'
+      ? tunnelDialogue[Math.max(0, tunnelIndex) + 1] : undefined
+    const blackout = tunnelBeat?.id === 'ambush' || tunnelBeat?.id === 'struggle' || tunnelBeat?.id === 'unconscious'
+    room.classList.toggle('room--blackout', blackout)
+    openInventory.hidden = blackout
+    if (tunnelBeat) {
+      const [flo, meriadec] = cast.querySelectorAll<HTMLElement>('.room-character')
+      flo.hidden = tunnelBeat.id === 'alone' || (tunnelBeat.id !== 'accepted' && gaveCakeToFlo(tunnelBeat.id))
+      meriadec.hidden = tunnelBeat.id !== 'recognition'
+    }
+    const active = progress.sceneDialogue
+    const solved = active !== undefined && progress.challenges?.includes(active.character) === true
+    const activeConversation = active && sceneConversation(active.character, solved)
+    const sceneIndex = activeConversation?.findIndex(beat => beat.id === active?.beat) ?? -1
+    const sceneBeat = activeConversation?.[sceneIndex]
+    const nextSceneBeat = sceneBeat ? activeConversation?.[sceneIndex + 1] : undefined
+    const currentCharacter = location?.characters.find(character =>
+      character.conversation && character.conversation === active?.character)
+    const completed = progress.completedConversations ?? []
+    const canLeave = Boolean(afterDormView && (view === 'corridor'
+      ? corridorBeat?.id === 'investigate'
+      : view === 'reveal' ? partyFinished
+      : view === 'campusBar' ? completed.includes('salva')
+      : sceneConversationIds[afterDormView].every(id => completed.includes(id))))
+    sceneExit.hidden = !location?.exit || (!canLeave && view !== 'hallway')
+    mailboxes.hidden = view !== 'hallway'
+    renderRoute(view, canLeave)
+
     const inspectionLines = {
       boxCode: progress.boxUnlocked ? dormSignal.boxLine : 'Une intégrale, un cercle et un cœur. Trois symboles, trois chiffres.',
       middleDrawer: 'Mon carnet de maths ! Il y a une intégrale à la dernière page.',
@@ -554,17 +959,54 @@ async function startDormRoom() {
       sevenDifferences: "Bon c'est vraiment pas le moment de faire ca",
       bedFrames: 'J’adore ces photos',
     }
-    const line = location ? '' : view in inspectionLines ? inspectionLines[view as keyof typeof inspectionLines]
+    const showHallRecap = view === 'hallway' && canLeave && !nextSceneBeat
+    const line = showHallRecap ? hallRecap[progress.hallRecapContinued ? 1 : 0] : corridorBeat ? corridorBeat.line : tunnelBeat ? tunnelBeat.line : partyLine ? partyLine.line : location ? sceneBeat?.line ?? ''
+      : view in inspectionLines ? inspectionLines[view as keyof typeof inspectionLines]
       : view === 'box' ? progress.boxUnlocked ? dormSignal.boxLine : dormBox.dialogue[boxLine]
       : step === 'foundBox' && collected ? dormBox.roomReminder : beat.line
     const nextBoxLine = view === 'box' && !progress.boxUnlocked && boxLine + 1 < dormBox.dialogue.length
-    const update = nextBoxLine ? { boxLine: boxLine + 1 } : inRoom && next ? { step: next } : undefined
-    const advance = update ? async () => {
-      if (!await commit({ ...progress, ...update })) return
-      const focusTarget = conversation.querySelector('button') ?? conversation
-      focusTarget.focus()
+    let update: Partial<DormProgress> | undefined
+    if (showHallRecap && !progress.hallRecapContinued) {
+      update = { hallRecapContinued: true }
+    } else if (active && nextSceneBeat) {
+      update = { sceneDialogue: { character: active.character, beat: nextSceneBeat.id } }
+      if (solved && !activeConversation?.[sceneIndex + 2] && !completed.includes(active.character)) {
+        update.completedConversations = [...completed, active.character]
+      }
+    } else if (partyLine) {
+      update = { partyBeat: partyBeat + 1 }
+      if ('returnsItems' in partyLine && partyLine.returnsItems) {
+        update.inventory = [...new Set([...progress.inventory, ...partyRewards])]
+      }
+    } else if (nextTunnelBeat) update = { tunnelBeat: nextTunnelBeat.id }
+    else if (nextCorridorBeat) update = { corridorBeat: nextCorridorBeat.id }
+    else if (nextBoxLine) update = { boxLine: boxLine + 1 }
+    else if (inRoom && next) update = { step: next }
+
+    const openChallenge = active && sceneBeat && !nextSceneBeat && !solved ? () => {
+      if (!challenge.view.open) challenge.open(active.character)
     } : undefined
-    const dialogue = createDialogue('Ariel', line, portrait, advance)
+    const advance = update ? async () => {
+      if (await commit({ ...progress, ...update })) {
+        if (update.tunnelBeat === 'unconscious' || update.partyBeat === partyLines.length + 1) routePanel.querySelector('button')?.focus()
+        else focusConversation()
+      }
+    } : openChallenge
+    const actor = corridorBeat?.speaker === 'Elie' ? afterDormArt.corridor.characters[0]
+      : tunnelBeat?.speaker === 'npc' ? afterDormArt.undergroundTunnels.characters[0]
+      : partyLine ? location?.characters.find(character => character.name === partyLine.speaker)
+      : sceneBeat?.speaker === 'npc' ? currentCharacter : undefined
+    const speaker = partyLine ? partyLine.speaker : actor?.name ?? 'Ariel'
+    const speakerPortrait = actor ? { base: actor.portrait ?? actor.image } : speaker === 'Ariel' ? portrait : undefined
+    const challengeLabel = active?.character === 'erwan' ? 'Voir l’assiette.'
+      : active?.character === 'laura' ? 'Prendre la console.'
+      : active?.character === 'salva' ? 'Jouer au beer pong.'
+      : active?.character === 'amin' ? 'Commencer le freestyle.' : 'Ouvrir l’énigme.'
+    const dialogue = createDialogue(speaker, line, speakerPortrait, advance,
+      openChallenge ? challengeLabel : undefined)
+    dialogue.classList.toggle('dialogue--npc', Boolean(actor))
+    dialogue.classList.toggle('dialogue--group', speaker === 'Tous')
+    if (actor && active?.character === 'amin') dialogue.classList.add('dialogue--amin')
     if (inRoom && step === 'searching' && searchTutorialDeadline === undefined) {
       const duration = 3500
       searchTutorialDeadline = performance.now() + duration
@@ -601,7 +1043,8 @@ async function startDormRoom() {
   wardrobeMenu.view.addEventListener('close', () => {
     (conversation.querySelector('button') ?? wardrobe).focus()
   })
-  const inventory = createInventory(id => commit({ ...progress, view: id === 'ball' ? 'ball' : 'boxCode' }))
+  const inventory = createInventory(id => afterDormViews.some(view => view === progress.view) ? Promise.resolve(false)
+    : commit({ ...progress, view: id === 'ball' ? 'ball' : 'boxCode' }))
   const openInventory = document.createElement('button')
   openInventory.type = 'button'
   openInventory.setAttribute('aria-label', 'Inventaire')
@@ -679,10 +1122,15 @@ async function startDormRoom() {
     inventory.open(progress.inventory, {
       ball: progress.ballInflated ? inflatedBallArt : undefined,
       lockbox: progress.boxUnlocked ? openBoxArt : undefined,
-    })
+    }, progress.view === 'undergroundTunnels' && progress.tunnelBeat === 'bribe' ? {
+      item: 'cake', label: 'Donner le gâteau à Flo', use: () => commit({
+        ...progress, tunnelBeat: 'accepted', inventory: progress.inventory.filter(id => id !== 'cake'),
+      }),
+    } : undefined)
   })
   inventory.view.addEventListener('close', () => {
     if (progress.view === 'boxCode') (code.hidden ? back : code).focus()
+    else if (progress.view === 'undergroundTunnels' && progress.tunnelBeat === 'accepted') focusConversation()
     else openInventory.focus()
   })
 
@@ -718,9 +1166,16 @@ async function startDormRoom() {
   }
   back.addEventListener('click', () => { void returnToRoom() })
 
-  room.append(backdrop, cast, drawerOpening, wardrobe, drawer, back, inventoryControl, inspectBox, box, clueView, controls, flipPhoto, mattress, radiator, radiatorImage, knock, examineRug, collectJoint, laptop, laptopPanel, boardGame, playDifferences, differences.panel, notebookView, inspectNotebook, takeFlashlight, jacket, jacketPocket, deskFrames, bedFrames, soundEffect, soundAnnouncement, conversation, searchPrompt)
+  room.append(backdrop, cast, drawerOpening, wardrobe, drawer, back, inventoryControl, inspectBox, box, clueView, controls, flipPhoto, mattress, radiator, radiatorImage, knock, examineRug, collectJoint, laptop, laptopPanel, boardGame, playDifferences, differences.panel, notebookView, inspectNotebook, takeFlashlight, jacket, jacketPocket, deskFrames, bedFrames, soundEffect, soundAnnouncement, conversation, searchPrompt, routePanel)
   render()
-  scene.prepend(room, wardrobeMenu.view, drawerPicker.view, inventory.view, pickup)
+  scene.prepend(room, wardrobeMenu.view, drawerPicker.view, inventory.view, pickup, challenge.view, collection, mailbox)
+  if (progress.view === 'kitchen' && progress.sceneDialogue?.character === 'erwan'
+      && progress.sceneDialogue.beat === 'health' && progress.saladBitesTaken) {
+    challenge.open('erwan')
+  }
+  if (!progress.ballInflated) {
+    void requestBreathPermission().then(allowed => { canListenForBreath = allowed })
+  }
 }
 
 void startDormRoom().catch(() => {

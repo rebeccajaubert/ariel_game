@@ -1,3 +1,14 @@
+export async function requestBreathPermission() {
+  try {
+    const stream = await navigator.mediaDevices?.getUserMedia({ audio: true })
+    if (!stream) return false
+    stream.getTracks().forEach(track => track.stop())
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function listenForBreath(onBreath: () => void, onUnavailable: () => void) {
   const stream = await navigator.mediaDevices?.getUserMedia({ audio: true })
   if (!stream) throw new Error('Microphone unavailable')
