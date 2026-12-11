@@ -56,7 +56,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps "$BROWSER"
+      - name: Install browser and system dependencies
+        run: |
+          timeout --kill-after=5s 90s npx playwright install --with-deps --only-shell "$BROWSER" ||
+            timeout --kill-after=5s 90s npx playwright install --with-deps --only-shell "$BROWSER"
       - run: npm test
         if: matrix.browser == 'chromium'
       - run: npm run build
