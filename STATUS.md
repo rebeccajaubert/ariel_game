@@ -2,7 +2,7 @@
 
 Updated December 11, 2026.
 
-- **Faster release checks.** Branch `codex/faster-release-checks` starts at the merged release checkpoint `44331480`. PR #13 CI took 3 min 53 s, including 33 s for browser setup and about 2 min 49 s for Playwright. CI now runs Chromium and mobile WebKit on separate runners, and both must pass for `Phase 0 checks` to succeed. Next, measure the new CI run and verify that it still runs all 43 unit and 46 browser tests. Publication remains in the original release thread.
+- **Faster release checks.** Draft PR #14 starts at `44331480`. PR #13 CI took 3 min 53 s and the repeat on main took 4 min 29 s. PR checks now run all Chromium and mobile WebKit cases on separate runners. Main checks the exact new SHA and can reuse the merged PR's passing run when its recorded Git tree matches. Local lookup fixtures passed for a match, a different tree, expired evidence, a missing successful run, an unrelated PR, and an API error. A real fast-path run on main requires a future merge. The Pages workflow still requires manual approval and verifies the public URL for the selected SHA.
 
 - **Retired test saves page.** Removed the opening-screen link, the old fixture page, and its dedicated browser interface. The old URL returns 404 in the local production preview. Verified the removal, offline launch, normal save resume, and DEV checkpoints in Chromium and mobile WebKit. The production build, 43 unit tests, and all 46 browser tests passed. Release approved. PR and main CI are pending.
 
