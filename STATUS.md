@@ -2,6 +2,8 @@
 
 Updated December 11, 2026.
 
+- **Aurel’s dialogue portrait.** Reduced the zoom and recentered the portrait in the dialogue bubble. Visually checked the result at iPhone 15 size in the local preview. The release requires passing PR and main CI, followed by manual Pages publication and live verification.
+
 - **Locked box dialogue.** Removed Ariel’s line listing the engraved symbols from the combination screen. GitHub CI and manual Pages verification are the release gates.
 
 - **Faster release checks.** PR #14 passed independent review and its initial CI ran all 43 unit and 46 browser tests in 3 min 30 s. PR #13 CI took 3 min 53 s and the repeat on main took 4 min 29 s. PR #14 now includes the REGIS radiator checkpoint. Run CI for the updated PR before squashing, then measure whether the exact main SHA reuses CI for the matching Git tree. Pages publication remains manual and requires separate approval.
