@@ -354,7 +354,7 @@ test('inspects the notebook, saves the flashlight and zooms both frame groups', 
   }
 })
 
-test('finds the heart and ball clues, unlocks the box, and signals Elie', async ({ page }) => {
+test('finds the heart and ball clues, unlocks the box, and signals Elie', async ({ page, hasTouch }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'mediaDevices', {
       value: {
@@ -434,6 +434,13 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
   await expect(page.locator('.room-conversation')).toBeEmpty()
   await back.click()
 
+  const radiator = page.getByRole('button', { name: 'Examiner le radiateur' })
+  const knock = page.getByRole('button', { name: 'Taper sur le radiateur' })
+  await radiator.click()
+  await knock.click()
+  await expect(page.getByText('Il faut le code d’urgence pour utiliser le radiateur.')).toBeVisible()
+  await back.click()
+
   await page.getByRole('button', { name: 'Fouiller les tiroirs' }).click()
   await page.getByRole('button', { name: 'Haut' }).click()
   await page.getByRole('button', { name: 'Examiner la boîte' }).click()
@@ -462,17 +469,23 @@ test('finds the heart and ball clues, unlocks the box, and signals Elie', async 
   await bag.getByRole('button', { name: 'Fermer' }).click()
   await back.click()
 
-  await page.getByRole('button', { name: 'Examiner le radiateur' }).click()
+  await radiator.click()
   await expect(page.locator('.radiator-cutout')).toBeVisible()
-  const knock = page.getByRole('button', { name: 'Taper sur le radiateur' })
   await page.clock.install()
-  for (let count = 0; count < 4; count++) await knock.click()
-  await page.clock.fastForward(1500)
-  await expect(knock).toBeVisible()
-  for (let count = 4; count < 10; count++) await knock.click()
-  await expect(page.locator('.puzzle-controls')).toContainText('• '.repeat(10).trim())
-  await expect(knock).toBeVisible()
+  const signal = page.locator('.puzzle-controls [role="status"] [aria-hidden="true"]')
+  const steps = ['·', '·−', '·−·', '·−· ·', '·−· · −', '·−· · −−', '·−· · −− ·',
+    '·−· · −− ··', '·−· · −− ·· ·', '·−· · −− ·· ··', '·−· · −− ·· ···']
+  for (const [index, step] of steps.entries()) {
+    if (index === 0) await knock.click({ delay: 900 })
+    else if (hasTouch) await knock.tap()
+    else await knock.click()
+    await expect(signal).toHaveText(step)
+    await expect(knock).toBeVisible()
+    if (index === 3) await page.clock.fastForward(1500)
+  }
   await knock.click()
+  await expect(signal).toHaveText(steps[10])
+  await page.clock.fastForward(800)
   await expect(page.getByRole('img', { name: 'Corridor', exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Voisin du couloir', exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Voisin du couloir', exact: true })).toHaveAttribute('src', /character_10_bis/)

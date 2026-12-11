@@ -2,6 +2,8 @@
 
 Updated December 11, 2026.
 
+- **REGIS radiator signal.** Each of the eleven knocks reveals the corresponding mark from the box note after the box is open. Press duration and pauses do not change the pattern. The completed signal remains visible briefly before Elie arrives. Publication requires passing PR and main CI.
+
 - **Retired test saves page.** Removed the opening-screen link, the old fixture page, and its dedicated browser interface. The old URL returns 404 in the local production preview. Verified the removal, offline launch, normal save resume, and DEV checkpoints in Chromium and mobile WebKit. The production build, 43 unit tests, and all 46 browser tests passed. Release approved. PR and main CI are pending.
 
 - **Bedroom activities in the final collection.** Court-métrage counts toward happiness as soon as it is opened. Saves that recorded completed playback keep the point. Court-métrage and the completed seven-differences puzzle have their own entries and location hints in the 12-entry final collection. The production build, 43 unit tests, and four Chromium and mobile WebKit playthroughs passed, covering both collection states and the score after reload. Release approved. PR and main CI are pending.
