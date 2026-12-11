@@ -2,7 +2,7 @@
 
 Updated December 11, 2026.
 
-- **Release candidate.** The owner approved publication after GitHub CI and will playtest on a physical iPhone after publication. The local pre-integration check passed with 42 unit tests, the production build, and all 54 Chromium and mobile WebKit tests. Safari on the iPhone 16 Simulator showed the opening scene and microphone permission prompt. This candidate keeps the existing public Pages path. Next are PR checks and review, CI on the selected main commit, and manual publication and live verification.
+- **iPhone Home Screen.** The installation now suggests My Escape Game and declares the 180 × 180 PNG of the supplied app icon at a new URL. The public game URL and app ID stay the same. Version `4a55c926` was verified live after [PR #10](https://github.com/rebeccajaubert/gift-escape-game/pull/10) and the [Pages deployment](https://github.com/rebeccajaubert/gift-escape-game/actions/runs/48811072114). The Home Screen update awaits PR checks and release approval.
 
 - **Recamán’s sequence.** Colin asks for the next two terms of Recamán’s sequence. The three clues appear one at a time and remain readable after a wrong answer. Correct entries award the dark glasses through the existing pickup. The production build, 42 unit tests, and two Chromium and mobile WebKit playthroughs passed. Checked both fields and all three visible hints in the iPhone 15 DEV preview.
 

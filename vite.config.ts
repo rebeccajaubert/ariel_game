@@ -7,7 +7,7 @@ const worker = readFileSync(new URL('./src/service-worker.js', import.meta.url),
 const releaseSha = process.env.ARIEL_RELEASE_SHA
 if (releaseSha && !/^[0-9a-f]{40}$/.test(releaseSha)) throw new Error('Invalid ARIEL_RELEASE_SHA')
 
-const publicFiles = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png']
+const publicFiles = ['manifest.webmanifest', 'my-escape-game-icon-180.png', 'icon-192.png', 'icon-512.png']
 
 export default defineConfig({
   base: '/gift-escape-game/',
