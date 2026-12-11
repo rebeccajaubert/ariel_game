@@ -12,9 +12,11 @@ async function tapThought(page: Page, line: string | RegExp) {
 test('Ariel cues the wardrobe in the Dorm Room opening', async ({ page, context, request }) => {
   await page.goto('/gift-escape-game/')
   await expect(page.locator('.room-release')).toHaveText('Aperçu local')
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'My Escape Game')
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('sizes', '180x180')
   const manifestURL = await page.locator('link[rel="manifest"]').evaluate((link: HTMLLinkElement) => link.href)
   const manifest = await (await request.get(manifestURL)).json()
-  expect(manifest.short_name).toBe('Gift Escape Game')
+  expect(manifest.short_name).toBe('My Escape Game')
   expect(manifest.display).toBe('standalone')
   expect(new URL(manifest.start_url, manifestURL).href).toBe(page.url())
 

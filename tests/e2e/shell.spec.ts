@@ -29,13 +29,15 @@ async function seedPhaseZeroSave(page: Page, zoneId: string) {
 test('serves the installable shell and resumes offline under the Pages prefix', async ({ page, context, request }) => {
   await page.goto(fixtures)
   await expect(page.getByRole('heading', { name: 'Fixture Atrium' })).toBeVisible()
+  await expect(page.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'My Escape Game')
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('sizes', '180x180')
   const manifestURL = await page.locator('link[rel=manifest]').evaluate((link: HTMLLinkElement) => link.href)
   expect(new URL(manifestURL).pathname).toBe(base + 'manifest.webmanifest')
   const response = await request.get(manifestURL)
   expect(response.ok()).toBeTruthy()
   const manifest = await response.json()
-  expect(manifest.name).toBe('Gift Escape Game')
-  expect(manifest.short_name).toBe('Gift Escape Game')
+  expect(manifest.name).toBe('My Escape Game')
+  expect(manifest.short_name).toBe('My Escape Game')
   expect(manifest.display).toBe('standalone')
   for (const key of ['id', 'start_url', 'scope']) {
     expect(new URL(manifest[key], manifestURL).pathname).toBe(base)
@@ -50,7 +52,7 @@ test('serves the installable shell and resumes offline under the Pages prefix', 
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([size, size])
   }
   const touchIcon = await page.locator('link[rel=apple-touch-icon]').evaluate((link: HTMLLinkElement) => link.href)
-  expect(new URL(touchIcon).pathname).toBe(base + 'icon-180.png')
+  expect(new URL(touchIcon).pathname).toBe(base + 'my-escape-game-icon-180.png')
   expect((await request.get(touchIcon)).headers()['content-type']).toContain('image/png')
 
   expect(await page.evaluate(async () => {
