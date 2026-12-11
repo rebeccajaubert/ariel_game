@@ -4,6 +4,15 @@ function itemArt(id: ItemId, alt: string, src = items[id].image) {
   const frame = document.createElement('span')
   frame.className = 'inventory-art'
   if (id === 'flashlight') frame.classList.add(`inventory-art--${id}`)
+  if (!src) {
+    const item = items[id]
+    const symbol = document.createElement('span')
+    symbol.textContent = 'symbol' in item ? item.symbol : alt
+    symbol.dataset.item = id
+    frame.append(symbol)
+    frame.setAttribute('aria-hidden', 'true')
+    return frame
+  }
   const image = new Image()
   image.src = src
   image.alt = alt
@@ -29,7 +38,7 @@ export function createInventory(inspect: (id: 'lockbox' | 'ball') => Promise<boo
 
   return {
     view,
-    open(ids: readonly ItemId[], images: Partial<Record<ItemId, string>>) {
+    open(ids: readonly ItemId[], images: Partial<Record<ItemId, string>>, action?: { item: ItemId; label: string; use: () => Promise<boolean> }) {
       detail.replaceChildren()
       const buttons = ids.map(id => {
         const { name, description } = items[id]
@@ -38,14 +47,25 @@ export function createInventory(inspect: (id: 'lockbox' | 'ball') => Promise<boo
         button.setAttribute('aria-label', id === 'lockbox' && images.lockbox ? 'Boîte ouverte' : name)
         button.append(itemArt(id, '', images[id] ?? items[id].image))
         button.addEventListener('click', async () => {
-          if (id === 'lockbox' || id === 'ball') {
-            if (await inspect(id)) view.close()
+          if ((id === 'lockbox' || id === 'ball') && await inspect(id)) {
+            view.close()
             return
           }
           const artwork = itemArt(id, name)
           const text = document.createElement('p')
           text.textContent = description
           detail.replaceChildren(artwork, text)
+          if (action?.item === id) {
+            const use = document.createElement('button')
+            use.type = 'button'
+            use.textContent = action.label
+            use.addEventListener('click', async () => {
+              use.disabled = true
+              if (await action.use()) view.close()
+              else use.disabled = false
+            })
+            detail.append(use)
+          }
         })
         return button
       })

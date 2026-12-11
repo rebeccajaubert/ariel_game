@@ -8,7 +8,7 @@ import vesteSkita from '../../generated-art/dorm-room/wardrobe/veste_skita.webp'
 export const garments = [
   { id: 'grey-jacket', label: 'Veste grise', slot: 'top', art: vesteGrise },
   { id: 'skita-jacket', label: 'Veste Skita', slot: 'top', art: vesteSkita },
-  { id: 't-shirt', label: 'T-shirt blanc', slot: 'top', art: tshirt },
+  { id: 't-shirt', label: 'T-shirt L’ART', slot: 'top', art: tshirt },
   { id: 'jeans', label: 'Jean', slot: 'bottom', art: jean },
   { id: 'skita-joggers', label: 'Jogging Skita', slot: 'bottom', art: jogging },
   { id: 'trainers', label: 'Baskets', slot: 'shoes', art: baskets },

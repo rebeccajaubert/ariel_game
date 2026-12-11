@@ -1,7 +1,7 @@
 import bubbleArt from '../../generated-art/general/interface/dialogue_bubble.webp'
 import './dialogue.css'
 
-type Portrait = { base: string; clothing: string }
+export type Portrait = { base: string; clothing?: string }
 
 export function createDialogue(speaker: string, line: string, portrait?: Portrait, onAdvance?: () => void, actionLabel = 'Réplique suivante.') {
   const element = document.createElement('div')
@@ -20,7 +20,7 @@ export function createDialogue(speaker: string, line: string, portrait?: Portrai
     const portraitFrame = document.createElement('span')
     portraitFrame.className = 'dialogue-portrait'
     portraitFrame.setAttribute('aria-hidden', 'true')
-    for (const source of [portrait.base, portrait.clothing]) {
+    for (const source of portrait.clothing ? [portrait.base, portrait.clothing] : [portrait.base]) {
       const image = new Image()
       image.src = source
       image.alt = ''
