@@ -2,6 +2,21 @@ import { expect, test } from '@playwright/test'
 
 const base = '/gift-escape-game/'
 
+test('keeps the game scene fixed when the page has overflow', async ({ page, isMobile }) => {
+  await page.goto(base)
+  await expect(page.getByRole('button', { name: 'Ouvrir l’armoire' })).toBeVisible()
+  await page.addStyleTag({ content: 'body::after { content: ""; position: absolute; top: 150vh; width: 1px; height: 1px; }' })
+  const root = page.locator('html')
+  expect(await root.evaluate(element => element.scrollHeight)).toBeGreaterThan(
+    await root.evaluate(element => element.clientHeight),
+  )
+  await expect(root).toHaveCSS('overflow-y', 'hidden')
+  await expect(root).toHaveCSS('overscroll-behavior-y', 'none')
+  if (!isMobile) await page.mouse.wheel(0, 400)
+  await page.keyboard.press('End')
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+})
+
 test('serves the installable shell and resumes offline under the Pages prefix', async ({ page, context, request }) => {
   await page.goto(base)
   const wardrobe = page.getByRole('button', { name: 'Ouvrir l’armoire' })
