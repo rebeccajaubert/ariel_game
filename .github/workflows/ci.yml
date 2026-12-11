@@ -10,10 +10,16 @@ permissions:
   contents: read
 
 jobs:
-  phase-0:
-    name: Phase 0 checks
+  test:
+    name: Tests (${{ matrix.browser }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -23,5 +29,20 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
-      - run: npm run check
+      - run: npx playwright install --with-deps "$BROWSER"
+      - run: npm test
+        if: matrix.browser == 'chromium'
+      - run: npm run build
+      - run: npm run test:e2e -- --fully-parallel --project="$BROWSER"
+
+  phase-0:
+    name: Phase 0 checks
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require both browser jobs to pass
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+        run: test "$TEST_RESULT" = success
